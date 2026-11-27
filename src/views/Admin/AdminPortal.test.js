@@ -246,3 +246,24 @@ test('activity history is absent from navigation and its old URL redirects to ov
   expect(container.querySelector('a[href="/admin/audit"]')).toBeNull();
   expect(mockGet.mock.calls.some(([path])=>path==='audit')).toBe(false);
 });
+
+
+test('admin monitoring lists progress, filters, six-row pagination, and project links', async () => {
+  mockGet.mockImplementation(async path=>({ok:true,data:path==='session'?session:{rows:[{id:4,research_id:23,title:'Monitored research',applicant:'Jaspher Ocfemia',college:'Science',department:'Biology',progress:{percent:40,completed:10,applicable:25,submitted:2,finished:false}}],total:7,pageSize:6}}));
+  await open('/admin/monitoring');
+  expect(container.textContent).toContain('Monitored research');
+  expect(container.querySelector('progress').value).toBe(40);
+  expect(container.querySelector('a[href="/admin/monitoring/4"]')).not.toBeNull();
+  expect(container.textContent).toContain('Page 1 of 2');
+  await input('filter-status','awaiting_review');await settle();
+  expect(mockGet).toHaveBeenLastCalledWith('monitoring',expect.objectContaining({status:'awaiting_review',page:1}));
+  expect(container.querySelector('#filter-type')).toBeNull();
+});
+
+test('reports can switch from applications to monitoring', async () => {
+  mockGet.mockImplementation(async path=>({ok:true,data:path==='session'?session:path==='applications'?{rows:[{id:9,type:'research',title:'An application',status:'Pending'}],total:1,pageSize:20}:{rows:[],total:0,pageSize:6}}));
+  await open('/admin/reports');
+  await input('report-dataset','monitoring');await settle();
+  expect(mockGet).toHaveBeenLastCalledWith('monitoring',expect.objectContaining({dataset:'monitoring',page:1}));
+  expect(container.querySelector('#filter-type')).toBeNull();
+});

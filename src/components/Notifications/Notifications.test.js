@@ -155,3 +155,14 @@ test('inbox clears loaded history when another account signs in', async () => {
   expect(container.textContent).not.toContain(sample.notification);
   expect(container.textContent).toContain('You’re all caught up');
 });
+
+
+test.each(['/project-monitoring/12', '/project-monitoring/12/clearance'])(
+  'opens monitoring notification at %s and marks it read', async target_path => {
+    mockList.mockResolvedValue(result([{ ...sample, target_path }]));
+    await renderInbox();
+    await act(async () => button(sample.notification).click());
+    expect(mockRead).toHaveBeenCalledWith(1);
+    expect(container.querySelector('#current-path').textContent).toBe(target_path);
+  }
+);

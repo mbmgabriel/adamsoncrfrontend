@@ -33,7 +33,7 @@ test('researcher saves the form with its server revision', async () => {
   expect(api.saveClearance).toHaveBeenCalledWith('1', { ...form, revision: 1 });
   expect(container.textContent).toContain('Clearance details saved.');
 });
-test.each([6, 7])('role %s can view and print but cannot edit researcher details', async role => {
+test.each([1, 6, 7])('role %s can view and print but cannot edit researcher details', async role => {
   await render(role); expect(container.querySelector('fieldset').disabled).toBe(true); expect(button('Save clearance')).toBeUndefined();
   await act(async () => button('Print form').click());
   expect(api.exportClearance).toHaveBeenCalledWith('1'); expect(printClearance).toHaveBeenCalledWith(payload);

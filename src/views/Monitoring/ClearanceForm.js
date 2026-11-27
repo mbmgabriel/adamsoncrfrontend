@@ -10,7 +10,7 @@ import './monitoring.scss';
 const api = new MonitoringAPI();
 export default function ClearanceForm() {
   const { id } = useParams();
-  const role = Number(localStorage.getItem('role_id')), allowed = [2, 6, 7].includes(role), editor = role === 2;
+  const role = Number(localStorage.getItem('role_id')), allowed = [1, 2, 6, 7].includes(role), editor = role === 2;
   const [data, setData] = useState(null), [form, setForm] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [refresh, setRefresh] = useState(0);
   const dirty = !!data && JSON.stringify(form) !== JSON.stringify(data.clearance.form);
@@ -44,7 +44,7 @@ export default function ClearanceForm() {
   }
   const changeName = (key, index, value) => setForm({ ...form, [key]: form[key].map((name, i) => i === index ? value : name) });
   return <MainContainer compactHeader activeHeader="Project monitoring"><main className="monitoring-page clearance-page">
-    <Link className="monitoring-back" to={`/project-monitoring/${id}`}><FiArrowLeft /> Project monitoring</Link>
+    <Link className="monitoring-back" to={`${role === 1 ? '/admin/monitoring' : '/project-monitoring'}/${id}`}><FiArrowLeft /> Project monitoring</Link>
     <header className="monitoring-heading"><div><span className="monitoring-eyebrow">F-CRD-006 · Final research clearance</span><h1>Researcher clearance form</h1><p>{editor ? 'Fill out your research details, save, and print for office clearance.' : 'View the researcher’s saved details and print for office clearance.'}</p></div></header>
     {!allowed ? <p role="alert">Only researchers, CRD staff, and directors can access clearance forms.</p> : loading ? <div className="monitoring-loading"><Loader label="Loading clearance form…" /></div> : <>
       {error && <p className="monitoring-error" role="alert">{error}</p>}

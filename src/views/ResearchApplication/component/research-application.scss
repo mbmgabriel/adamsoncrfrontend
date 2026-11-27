@@ -371,6 +371,13 @@
     gap: 12px;
   }
 
+  &__add-coauthor {
+    align-items: center;
+    display: inline-flex;
+    gap: 8px;
+    justify-self: start;
+  }
+
   &__field-grid {
     display: grid;
     gap: 18px 20px;
@@ -445,13 +452,9 @@
 }
 
 .researcher-panel {
-  border: 1px solid #dce4eb;
+  border: 1px solid #b8c9d8;
   border-radius: 7px;
   overflow: hidden;
-
-  &--active {
-    border-color: #b8c9d8;
-  }
 
   &--invalid {
     border-color: #dc3545;
@@ -499,15 +502,13 @@
     width: 34px;
   }
 
-  &__toggle {
+  &__remove {
+    align-items: center;
+    display: inline-flex;
     flex: 0 0 auto;
-    margin: 0;
-
-    .form-check-label {
-      color: #52677d;
-      font-size: 12px;
-      font-weight: 700;
-    }
+    gap: 6px;
+    min-height: 36px;
+    padding-inline: 10px;
   }
 
   &__body {
@@ -767,8 +768,9 @@
 
   .researcher-panel {
     &__header {
-      align-items: flex-start;
-      flex-direction: column;
+      column-gap: 12px;
+      flex-wrap: wrap;
+      row-gap: 8px;
     }
 
     &__body {

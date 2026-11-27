@@ -1,14 +1,16 @@
 import React, { useContext, useEffect, useState } from "react";
 import { Button, Form } from "react-bootstrap";
-import { useForm, useWatch } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import {
   FiArrowLeft,
   FiArrowRight,
   FiAlertCircle,
   FiCheck,
   FiFileText,
+  FiPlus,
   FiSave,
   FiSend,
+  FiTrash2,
   FiUploadCloud,
   FiUser,
   FiX,
@@ -25,8 +27,6 @@ import { formatDisplayName } from "../../../utils/formatName";
 import { BASE_URL } from "../../../constants/url";
 import { getLatestDocument, getDocumentUrl, getDocumentName } from "../../../utils/researchRevision";
 import "./research-application.scss";
-
-const MAX_RESEARCHERS = 5;
 
 const UPLOADABLE_DOCUMENTS = new Set([
   "Letter of Intent",
@@ -62,9 +62,7 @@ const createDefaultValues = () => ({
   ethical_considerations: false,
   submitted_by: "",
   submitted_date: "",
-  researchers: Array.from({ length: MAX_RESEARCHERS }, () => ({
-    enabled: false,
-  })),
+  researchers: [{}],
   endorsements: [],
   breakdown: [],
 });
@@ -93,15 +91,12 @@ export function ResearcherSection({
   departments = [],
   departmentsLoading = false,
   savedAffiliation = null,
+  onRemove,
 }) {
   const researcherLabel = isMain
     ? "Researcher 1 (Main Author)"
     : `Researcher ${index + 1} (Co-author)`;
 
-  const researcherEnabled = useWatch({
-    control,
-    name: `researchers.${index}.enabled`,
-  });
   const sameCollege = useWatch({ control, name: "sameCollege" });
   const sameDepartment = useWatch({ control, name: "sameDept" });
   const mainCollege = useWatch({ control, name: "researchers.0.college" });
@@ -115,7 +110,6 @@ export function ResearcherSection({
     .filter(Boolean))];
   if (savedAffiliation?.college && !colleges.includes(savedAffiliation.college)) colleges.push(savedAffiliation.college);
   if (college === savedAffiliation?.college && savedAffiliation?.dept && !departmentOptions.includes(savedAffiliation.dept)) departmentOptions.push(savedAffiliation.dept);
-  const enabled = isMain || Boolean(researcherEnabled);
   const fieldErrors = errors?.[index] || {};
 
   useEffect(() => {
@@ -133,7 +127,7 @@ export function ResearcherSection({
 
   return (
     <section
-      className={`researcher-panel ${enabled ? "researcher-panel--active" : ""} ${
+      className={`researcher-panel ${
         Object.keys(fieldErrors).length ? "researcher-panel--invalid" : ""
       }`}
     >
@@ -144,155 +138,149 @@ export function ResearcherSection({
           </span>
           <div>
             <h3>{researcherLabel}</h3>
-            <p>
-              {isMain
-                ? "Primary contact for this application"
-                : "Optional team member"}
-            </p>
+            {isMain && <p>Primary contact for this application</p>}
           </div>
         </div>
 
-        {!isMain && (
-          <Form.Check
-            type="switch"
-            id={`researcher-enable-${index}`}
-            label={enabled ? "Included" : "Add co-author"}
-            className="researcher-panel__toggle"
-            {...register(`researchers.${index}.enabled`)}
-          />
+        {onRemove && (
+          <Button
+            type="button"
+            variant="outline-danger"
+            size="sm"
+            className="researcher-panel__remove"
+            aria-label={`Remove co-author (Researcher ${index + 1})`}
+            onClick={onRemove}
+          >
+            <FiTrash2 aria-hidden="true" />
+            Remove co-author
+          </Button>
         )}
       </div>
 
-      {enabled && (
-        <div className="researcher-panel__body">
-          <div className="research-application__field-grid">
-            <TextInputCustom
-              label="ID Number"
-              type="text"
-              required={enabled}
-              error={fieldErrors.id_number?.message}
-              {...register(`researchers.${index}.id_number`, {
-                required: enabled ? "Enter the researcher's ID number." : false,
-              })}
-            />
-            <TextInputCustom
-              label="First Name"
-              type="text"
-              required={enabled}
-              error={fieldErrors.first_name?.message}
-              {...register(`researchers.${index}.first_name`, {
-                required: enabled ? "Enter the researcher's first name." : false,
-              })}
-            />
-            <TextInputCustom
-              label="Last Name"
-              type="text"
-              required={enabled}
-              error={fieldErrors.last_name?.message}
-              {...register(`researchers.${index}.last_name`, {
-                required: enabled ? "Enter the researcher's last name." : false,
-              })}
-            />
-            <TextInputCustom
-              label="Mobile No."
-              type="tel"
-              required={enabled}
-              error={fieldErrors.mobile_number?.message}
-              {...register(`researchers.${index}.mobile_number`, {
-                required: enabled ? "Enter the researcher's mobile number." : false,
-              })}
-            />
-            <TextInputCustom
-              label="Email"
-              type="email"
-              required={enabled}
-              error={fieldErrors.email?.message}
-              {...register(`researchers.${index}.email`, {
-                required: enabled ? "Enter the researcher's email address." : false,
-                pattern: enabled
-                  ? {
-                      value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                      message: "Enter a valid email address.",
-                    }
-                  : undefined,
-              })}
-            />
+      <div className="researcher-panel__body">
+        <div className="research-application__field-grid">
+          <TextInputCustom
+            label="ID Number"
+            type="text"
+            required
+            error={fieldErrors.id_number?.message}
+            {...register(`researchers.${index}.id_number`, {
+              required: "Enter the researcher's ID number.",
+            })}
+          />
+          <TextInputCustom
+            label="First Name"
+            type="text"
+            required
+            error={fieldErrors.first_name?.message}
+            {...register(`researchers.${index}.first_name`, {
+              required: "Enter the researcher's first name.",
+            })}
+          />
+          <TextInputCustom
+            label="Last Name"
+            type="text"
+            required
+            error={fieldErrors.last_name?.message}
+            {...register(`researchers.${index}.last_name`, {
+              required: "Enter the researcher's last name.",
+            })}
+          />
+          <TextInputCustom
+            label="Mobile No."
+            type="tel"
+            required
+            error={fieldErrors.mobile_number?.message}
+            {...register(`researchers.${index}.mobile_number`, {
+              required: "Enter the researcher's mobile number.",
+            })}
+          />
+          <TextInputCustom
+            label="Email"
+            type="email"
+            required
+            error={fieldErrors.email?.message}
+            {...register(`researchers.${index}.email`, {
+              required: "Enter the researcher's email address.",
+              pattern: {
+                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                message: "Enter a valid email address.",
+              },
+            })}
+          />
 
-            <Form.Group className="custom-input">
-              <Form.Label className="custom-label">
-                {enabled && <span className="text-danger">*</span>} College
-              </Form.Label>
-              <Form.Select
-                className="custom-control"
-                disabled={departmentsLoading || (!isMain && (sameCollege || sameDepartment))}
-                isInvalid={Boolean(fieldErrors.college)}
-                aria-invalid={Boolean(fieldErrors.college)}
-                value={college || ""}
-                {...register(`researchers.${index}.college`, {
-                  onChange: () => setValue(`researchers.${index}.dept`, "", { shouldDirty: true }),
-                  required: enabled ? "Select the researcher's college." : false,
-                  validate: (value) => !enabled || colleges.includes(value) || "Select a college from the list.",
-                })}
-              >
-                <option value="">{departmentsLoading ? "Loading colleges…" : "Select College"}</option>
-                {colleges.map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </Form.Select>
-              {fieldErrors.college && (
-                <Form.Control.Feedback type="invalid">
-                  {fieldErrors.college.message}
-                </Form.Control.Feedback>
-              )}
-              {isMain && (
-                <Form.Check
-                  type="checkbox"
-                  label="Use for all co-authors"
-                  className="researcher-panel__copy-option"
-                  {...register("sameCollege")}
-                />
-              )}
-            </Form.Group>
+          <Form.Group className="custom-input">
+            <Form.Label className="custom-label">
+              <span className="text-danger">*</span> College
+            </Form.Label>
+            <Form.Select
+              className="custom-control"
+              disabled={departmentsLoading || (!isMain && (sameCollege || sameDepartment))}
+              isInvalid={Boolean(fieldErrors.college)}
+              aria-invalid={Boolean(fieldErrors.college)}
+              value={college || ""}
+              {...register(`researchers.${index}.college`, {
+                onChange: () => setValue(`researchers.${index}.dept`, "", { shouldDirty: true }),
+                required: "Select the researcher's college.",
+                validate: (value) => colleges.includes(value) || "Select a college from the list.",
+              })}
+            >
+              <option value="">{departmentsLoading ? "Loading colleges…" : "Select College"}</option>
+              {colleges.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </Form.Select>
+            {fieldErrors.college && (
+              <Form.Control.Feedback type="invalid">
+                {fieldErrors.college.message}
+              </Form.Control.Feedback>
+            )}
+            {isMain && (
+              <Form.Check
+                type="checkbox"
+                label="Use for all co-authors"
+                className="researcher-panel__copy-option"
+                {...register("sameCollege")}
+              />
+            )}
+          </Form.Group>
 
-            <Form.Group className="custom-input">
-              <Form.Label className="custom-label">
-                {enabled && <span className="text-danger">*</span>} Department
-              </Form.Label>
-              <Form.Select
-                className="custom-control"
-                disabled={departmentsLoading || !college || (sameDepartment && !isMain)}
-                isInvalid={Boolean(fieldErrors.dept)}
-                aria-invalid={Boolean(fieldErrors.dept)}
-                value={department || ""}
-                {...register(`researchers.${index}.dept`, {
-                  required: enabled
-                    ? "Select the researcher's department."
-                    : false,
-                  validate: (value) => !enabled || departmentOptions.includes(value) || "Select a department from the selected college.",
-                })}
-              >
-                <option value="">{college ? "Select Department" : "Select College first"}</option>
-                {departmentOptions.map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </Form.Select>
-              {fieldErrors.dept && (
-                <Form.Control.Feedback type="invalid">
-                  {fieldErrors.dept.message}
-                </Form.Control.Feedback>
-              )}
-              {isMain && (
-                <Form.Check
-                  type="checkbox"
-                  label="Use for all co-authors"
-                  className="researcher-panel__copy-option"
-                  {...register("sameDept")}
-                />
-              )}
-            </Form.Group>
-          </div>
+          <Form.Group className="custom-input">
+            <Form.Label className="custom-label">
+              <span className="text-danger">*</span> Department
+            </Form.Label>
+            <Form.Select
+              className="custom-control"
+              disabled={departmentsLoading || !college || (sameDepartment && !isMain)}
+              isInvalid={Boolean(fieldErrors.dept)}
+              aria-invalid={Boolean(fieldErrors.dept)}
+              value={department || ""}
+              {...register(`researchers.${index}.dept`, {
+                required: "Select the researcher's department.",
+                validate: (value) => departmentOptions.includes(value) || "Select a department from the selected college.",
+              })}
+            >
+              <option value="">{college ? "Select Department" : "Select College first"}</option>
+              {departmentOptions.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </Form.Select>
+            {fieldErrors.dept && (
+              <Form.Control.Feedback type="invalid">
+                {fieldErrors.dept.message}
+              </Form.Control.Feedback>
+            )}
+            {isMain && (
+              <Form.Check
+                type="checkbox"
+                label="Use for all co-authors"
+                className="researcher-panel__copy-option"
+                {...register("sameDept")}
+              />
+            )}
+          </Form.Group>
         </div>
-      )}
+      </div>
     </section>
   );
 }
@@ -492,7 +480,6 @@ function ApplicationForm() {
   const history = useHistory();
   const revisionId = new URLSearchParams(window.location.search).get("revise");
   const [revisionDocuments, setRevisionDocuments] = useState([]);
-  const [savedAffiliations, setSavedAffiliations] = useState([]);
   const [isMinorRevision, setIsMinorRevision] = useState(false);
   const [revisionReady, setRevisionReady] = useState(!revisionId);
   const userContext = useContext(UserContext);
@@ -527,6 +514,11 @@ function ApplicationForm() {
     formState: { errors },
   } = useForm({
     defaultValues: createDefaultValues(),
+  });
+
+  const { fields: researchers, append: addResearcher, remove: removeResearcher } = useFieldArray({
+    control,
+    name: "researchers",
   });
 
   const breakdownValues =
@@ -709,7 +701,6 @@ function ApplicationForm() {
         setIsMinorRevision(minorRevision);
         setRevisionDocuments(research.ResearchDocuments || []);
         const investigators = research.ResearchInvestigators || [];
-        setSavedAffiliations(investigators.map(({college,dept}) => ({college,dept})));
         reset({
           ...createDefaultValues(),
           title: research.title,
@@ -720,7 +711,12 @@ function ApplicationForm() {
           ethical_considerations: Boolean(research.ethical_considerations),
           submitted_by: research.submitted_by,
           submitted_date: new Date().toISOString().split("T")[0],
-          researchers: Array.from({ length: MAX_RESEARCHERS }, (_, index) => investigators[index] ? { ...investigators[index], enabled: true } : { enabled: false }),
+          researchers: investigators.length
+            ? investigators.map((investigator) => ({
+                ...investigator,
+                savedAffiliation: { college: investigator.college, dept: investigator.dept },
+              }))
+            : [{}],
           breakdown: budgetBreakdown.map((fund) => {
             const entry = research.BudgetBreakdowns?.find((item) => Number(item.fund_id) === Number(fund.id));
             return { checked: Boolean(entry), fund_id: fund.id, amount: entry ? String(entry.amount) : "" };
@@ -753,9 +749,7 @@ function ApplicationForm() {
           submitted_date: data.submitted_date,
           status_id: 3,
 
-          research_investigators: data.researchers
-            .filter((r) => r.id_number)
-            .map((r) => ({
+          research_investigators: data.researchers.map((r) => ({
               id_number: r.id_number,
               first_name: r.first_name,
               middle_name: r.middle_name,
@@ -1060,9 +1054,9 @@ function ApplicationForm() {
                 />
                 <div className="research-application__researchers">
                   {departmentsError && <p role="alert" className="text-danger">{departmentsError}</p>}
-                  {Array.from({ length: MAX_RESEARCHERS }, (_, index) => (
+                  {researchers.map((researcher, index) => (
                     <ResearcherSection
-                      key={index}
+                      key={`${researcher.id}-${index}`}
                       index={index}
                       isMain={index === 0}
                       control={control}
@@ -1071,9 +1065,20 @@ function ApplicationForm() {
                       setValue={setValue}
                       departments={departments}
                       departmentsLoading={departmentsLoading}
-                      savedAffiliation={savedAffiliations[index]}
+                      savedAffiliation={researcher.savedAffiliation}
+                      onRemove={index > 0 ? () => removeResearcher(index) : undefined}
                     />
                   ))}
+                  <Button
+                    type="button"
+                    variant="outline-primary"
+                    className="research-application__add-coauthor"
+                    disabled={!revisionReady}
+                    onClick={() => addResearcher({ id_number: "" })}
+                  >
+                    <FiPlus aria-hidden="true" />
+                    Add co-author
+                  </Button>
                 </div>
               </FormCard>
             </>

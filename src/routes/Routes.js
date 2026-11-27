@@ -44,6 +44,8 @@ export default function Routing() {
         <SiteContentProvider><NotificationProvider>
         <Switch>
           <AuthRoute path='/' exact component={Login} />
+          <PrivateRoute adminOnly path='/admin/monitoring/:id/clearance' exact component={ClearanceForm} />
+          <PrivateRoute adminOnly path='/admin/monitoring/:id' exact component={ProjectMonitoring} />
           <PrivateRoute path='/admin' component={AdminPortal} />
           <PrivateRoute path='/faqs' exact component={ContentPage} />
           <PrivateRoute path='/about-crd' exact component={ContentPage} />

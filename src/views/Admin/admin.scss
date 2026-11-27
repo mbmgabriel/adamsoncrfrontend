@@ -286,3 +286,7 @@
 :is(.admin-application-status,.application-status).tone-publication { color:#6b42a0; background:#f0e9fb; }
 :is(.admin-application-status,.application-status).tone-danger { color:#a73342; background:#fce8ec; }
 :is(.admin-application-status,.application-status).tone-neutral { color:#586a7e; background:#edf1f5; }
+
+.admin-table .admin-monitoring-text { max-width:260px; min-width:140px; overflow-wrap:anywhere; }
+.admin-table progress { display:block; width:130px; height:8px; accent-color:#23714d; margin:7px 0; }
+.admin-monitoring-link { display:block; margin-top:8px; white-space:nowrap; font-size:12px; }

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ApplicationForm from './ApplicationForm';
 
 let mockRevisionType;
+let mockInvestigators;
 const mockResubmit = jest.fn();
 const mockUpload = jest.fn();
 const mockInvestigator = { id_number: '123', first_name: 'Local', last_name: 'Researcher',
@@ -17,7 +18,7 @@ jest.mock('../../../api/ResearchApplicationAPI', () => class { constructor() { r
   fetchResearchDetails: async () => ({ ok: true, data: { Details: { BudgetBreakdownDetails: [], EndorsementRepresentative: [] } } }),
   fetchWorkflow: async () => ({ ok: true, data: { workflow: { can_resubmit: true, revision_type: mockRevisionType }, research: {
     title: 'Returned research', category: '1,3', purpose_id: 1, version_number: '1', research_duration: '2',
-    ethical_considerations: 0, submitted_by: 'Local Researcher', ResearchInvestigators: [mockInvestigator], BudgetBreakdowns: [],
+    ethical_considerations: 0, submitted_by: 'Local Researcher', ResearchInvestigators: mockInvestigators, BudgetBreakdowns: [],
     ResearchDocuments: [{ id: 10, document_title_id: 1, document_filepath: '/document_filepath/2/document_filepath-123-original.pdf' }],
   } } }),
   resubmitResearch: (...args) => mockResubmit(...args),
@@ -34,6 +35,7 @@ beforeEach(() => {
   mockResubmit.mockReset().mockResolvedValue({ ok: true, data: { Research: { id: 42 } } });
   mockUpload.mockReset();
   mockRevisionType = "coordinator";
+  mockInvestigators = [mockInvestigator];
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -84,4 +86,47 @@ test('minor URB revision retains the version and explains direct return to URB',
   await act(async () => submit.click());
   expect(mockResubmit.mock.calls[0][1].version_number).toBe('1');
   expect(mockUpload).not.toHaveBeenCalled();
+});
+
+test('keeps revealing blank co-author inputs beyond the former limit', async () => {
+  window.history.replaceState({}, '', '/new-research-application');
+  await act(async () => root.render(<MemoryRouter><ApplicationForm /></MemoryRouter>));
+  const addButton = () => [...container.querySelectorAll('button')].find(button => button.textContent.trim() === 'Add co-author');
+
+  expect(container.querySelectorAll('.researcher-panel')).toHaveLength(1);
+  for (let index = 1; index <= 6; index += 1) {
+    act(() => addButton().click());
+    expect(container.querySelectorAll('.researcher-panel')).toHaveLength(index + 1);
+    const input = container.querySelector(`input[name="researchers.${index}.id_number"]`);
+    expect(input.value).toBe('');
+    expect(input.required).toBe(true);
+  }
+  expect(addButton()).toBeDefined();
+
+  act(() => container.querySelector('button[aria-label="Remove co-author (Researcher 2)"]').click());
+  expect(container.querySelectorAll('.researcher-panel')).toHaveLength(6);
+  expect(addButton()).toBeDefined();
+});
+
+test('keeps a saved co-author’s fields and historical affiliation when another co-author is removed', async () => {
+  mockInvestigators = [
+    mockInvestigator,
+    ...['456', '457', '458', '459', '460'].map(id_number => ({ ...mockInvestigator, id_number })),
+    { ...mockInvestigator, id_number: '789', college: 'OLD COLLEGE', dept: 'OLD DEPARTMENT' },
+  ];
+  await act(async () => root.render(<MemoryRouter><ApplicationForm /></MemoryRouter>));
+  expect(container.querySelectorAll('.researcher-panel')).toHaveLength(7);
+
+  act(() => container.querySelector('button[aria-label="Remove co-author (Researcher 2)"]').click());
+  expect(container.querySelector('input[name="researchers.5.id_number"]').value).toBe('789');
+  expect(container.querySelector('select[name="researchers.5.dept"]').value).toBe('OLD DEPARTMENT');
+
+  const next = [...container.querySelectorAll('button')].find(button => button.textContent.trim() === 'Next');
+  await act(async () => next.click());
+  const submit = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Resubmit Application'));
+  await act(async () => submit.click());
+
+  const investigators = mockResubmit.mock.calls[0][1].research_investigators;
+  expect(investigators.map(investigator => investigator.id_number)).toEqual(['123', '457', '458', '459', '460', '789']);
+  expect(investigators[5].dept).toBe('OLD DEPARTMENT');
 });

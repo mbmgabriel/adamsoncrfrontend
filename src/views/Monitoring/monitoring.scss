@@ -16,6 +16,13 @@
     flex: 1;
   }
 }
+.monitoring-template {
+  margin:18px 0;
+  a { display:flex; align-items:center; justify-content:center; gap:8px; padding:11px 12px; border:1px solid #c5d9f2; border-radius:7px; background:#edf4fd; color:#195da8; font-size:13px; font-weight:600; line-height:1.6; }
+  a:hover { background:#e1edfc; border-color:#9bbce6; }
+  svg { flex-shrink:0; width:17px; height:17px; }
+  p { margin:7px 0 0; color:#657b95; font-size:11px; line-height:1.6; }
+}
 // Document actions share a compact, responsive layout.
 .monitoring-completed,.clearance-toolbar {
   display:flex; align-items:center; justify-content:space-between; gap:24px;
@@ -98,3 +105,22 @@
   .monitoring-projects { grid-template-columns:minmax(0,1fr); }
   .monitoring-pagination { justify-content:center; >div { width:100%; justify-content:space-between; gap:8px; } }
 }
+
+.monitoring-page button.monitoring-submit {
+  display:flex; width:100%; min-height:48px; justify-content:center; align-items:center;
+  gap:10px; padding:10px 16px; border-radius:9px; font-size:14px; font-weight:600;
+  background:#0965dc; border-color:#0965dc; color:#fff;
+  box-shadow:0 3px 8px rgba(9,101,220,.14);
+  transition:background .15s ease,border-color .15s ease,box-shadow .15s ease;
+  .monitoring-submit-icon { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:6px; background:rgba(255,255,255,.16); }
+  svg { width:17px; height:17px; flex-shrink:0; }
+  &:hover:not(:disabled) { background:#0756bd; border-color:#0756bd; box-shadow:0 4px 12px rgba(9,101,220,.22); }
+  &:disabled { opacity:1; cursor:not-allowed; background:#e9eef5; border-color:#dce4ef; color:#73859d; box-shadow:none; }
+  &[aria-busy=true] { background:#1a64c5; border-color:#1a64c5; color:#fff; cursor:wait; }
+}
+.monitoring-submit-spinner { animation:monitoring-submit-spin 1s linear infinite; }
+@keyframes monitoring-submit-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .monitoring-submit-spinner { animation:none; } .monitoring-page button.monitoring-submit { transition:none; } }
+
+.monitoring-page button.monitoring-submit:focus-visible { outline:3px solid #94bfff; outline-offset:3px; }
+.monitoring-history-actor { overflow-wrap:anywhere; line-height:1.6; }

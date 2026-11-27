@@ -165,3 +165,89 @@ test('completing a requirement preserves an already recorded submitted date', as
   await act(async () => formElement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(api.update).toHaveBeenCalledWith('1', 10, expect.objectContaining({ status: 'complete', submitted_on: '2026-10-26' }));
 });
+test.each(['liquidation_1', 'liquidation_2', 'liquidation_3'])('%s provides the Excel liquidation template download', async key => {
+  api.detail.mockResolvedValue({ ok: true, data: { project, progress, items: [{ ...item, key, section: 'implementation', label: 'Liquidation of the operational budget' }], events: [] } });
+  await render(2);
+  const link = container.querySelector('a[download="Liquidation-Template.xlsx"]');
+  expect(link).not.toBeNull(); expect(link.getAttribute('href')).toBe('/templates/liquidation-template.xlsx');
+  expect(link.textContent).toContain('Download liquidation template');
+  expect(container.querySelector('input[type=file]').accept).toContain('.xls,.xlsx');
+});
+test('other requirements do not show the liquidation download', async () => {
+  await render(7); expect(container.querySelector('a[download="Liquidation-Template.xlsx"]')).toBeNull();
+});
+test('researchers can submit Excel workbooks for liquidation', async () => {
+  api.detail.mockResolvedValue({ ok: true, data: { project, progress, items: [{ ...item, key: 'liquidation_1', section: 'implementation' }], events: [] } });
+  await render(2);
+  const file = new File(['Excel fixture'], 'liquidation.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const input = container.querySelector('input[type=file]'); Object.defineProperty(input, 'files', { value: [file] });
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  await act(async () => container.querySelector('form[aria-label="Submit requirement"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(api.upload).toHaveBeenCalledWith('1', 10, file, 2);
+});
+test('Excel uploads remain unavailable for other requirements', async () => {
+  await render(2);
+  const file = new File(['Excel fixture'], 'unexpected.xlsx');
+  const input = container.querySelector('input[type=file]'); Object.defineProperty(input, 'files', { value: [file] });
+  expect(input.accept).not.toContain('.xlsx');
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  await act(async () => container.querySelector('form[aria-label="Submit requirement"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(api.upload).not.toHaveBeenCalled(); expect(container.querySelector('[role=alert]').textContent).toContain('Choose a PDF');
+});
+test.each(['itso', 'fund_1', 'consultation'])('%s accepts supporting attachments even when a file is not mandatory', async key => {
+  api.detail.mockResolvedValue({ ok: true, data: { project, progress, items: [{ ...item, key, requires_file: false, status: 'pending' }], events: [] } });
+  await render(2);
+  const input = container.querySelector('input[type=file]'); expect(input).not.toBeNull();
+  const file = new File(['%PDF-1.4'], 'supporting-document.pdf', { type: 'application/pdf' });
+  Object.defineProperty(input, 'files', { value: [file] });
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  await act(async () => container.querySelector('form[aria-label="Submit requirement"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(api.upload).toHaveBeenCalledWith('1', 10, file, 2);
+});
+test('not-applicable items require CRD reactivation before researcher uploads', async () => {
+  api.detail.mockResolvedValue({ ok: true, data: { project, progress, items: [{ ...item, status: 'na', conditional: true }], events: [] } });
+  await render(2); expect(container.querySelector('input[type=file]')).toBeNull();
+  expect(container.textContent).toContain('must reactivate it');
+});
+
+
+test('history shows the person’s full name and role instead of a username', async () => {
+  api.detail.mockResolvedValue({ ok: true, data: { project, progress, items: [item], events: [{ id: 1, actor_id: 7, actor_name: 'sample_staff2', actor_display_name: 'Jaspher Ocfemia', actor_role: 'CRD Staff', action: 'checklist_updated', item_id: item.id, created_at: '2026-10-29T04:00:00Z' }] } });
+  await render(6);
+  expect(container.querySelector('.monitoring-history-actor').textContent).toContain('Jaspher Ocfemia · CRD Staff');
+  expect(container.textContent).not.toContain('sample_staff2');
+});
+
+test('save checklist shows an accessible busy state while saving', async () => {
+  let resolveSave;
+  api.update.mockImplementationOnce(() => new Promise(resolve => { resolveSave = resolve; }));
+  await render(6);
+  const form = container.querySelector('form[aria-label="Edit checklist"]');
+  const button = form.querySelector('button[type="submit"]');
+  expect(button.classList.contains('monitoring-submit')).toBe(true);
+  await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(button.disabled).toBe(true);
+  expect(button.getAttribute('aria-busy')).toBe('true');
+  expect(button.textContent).toBe('Saving…');
+  await act(async () => resolveSave({ ok: true, data: { message: 'Checklist saved.' } }));
+  expect(button.disabled).toBe(false);
+  expect(button.textContent).toBe('Save checklist');
+});
+
+
+test('admin can inspect monitoring without checklist edits or file uploads', async () => {
+  await render(1);
+  expect(api.detail).toHaveBeenCalledWith('1');
+  expect(container.textContent).toContain('Read-only access');
+  expect(container.querySelector('form[aria-label="Edit checklist"]')).toBeNull();
+  expect(container.querySelector('input[type="file"]')).toBeNull();
+  expect(container.querySelector('a[href="/admin/monitoring"]')).not.toBeNull();
+  expect(container.querySelector('a[href="/admin/applications"]')).not.toBeNull();
+});
+
+test('admin completed monitoring links to its read-only clearance route', async () => {
+  api.detail.mockResolvedValue({ok:true,data:{project,items:[item],events:[],progress:{...progress,finished:true,percent:100}}});
+  await render(1);
+  expect(container.querySelector('a[href="/admin/monitoring/1/clearance"]').textContent).toContain('View clearance form');
+  expect(container.textContent).toContain('Download monitoring PDF');
+});

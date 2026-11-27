@@ -42,6 +42,8 @@ Researchers, CRD staff, and directors have a **Project monitoring** dashboard ca
 
 Once every applicable requirement is complete, **Download monitoring PDF** exports the saved checklist and **Fill out clearance form** opens F-CRD-006. The researcher saves completion date, college/department, and faculty/student names, then downloads the populated PDF or prints the form. CRD staff and directors can view and print saved clearance details. A blank clearance form can also be printed before saving details, for completion on paper. Office checks, signatures, and dates remain blank for the responsible offices. New requirement submissions can reopen monitoring and lock document exports until review is complete again. Apply both backend monitoring migrations, including `20261029000000-monitoring-clearance.js`.
 
+Liquidation requirements for Tranches 1–3 include **Download liquidation template** in the selected requirement panel and accept `.xls` and `.xlsx` uploads alongside PDF/images (20 MB maximum). Deploy the matching backend upload changes to enable Excel submissions against production. The workbook under `public/templates/liquidation-template.xlsx` is the exact supplied finance workbook, including its original entries, formulas, formatting, and print settings.
+
 For local testing, use the local environment settings above and the backend's `adamsoncr_local` database. Fixture usernames are `local_researcher`, `local_crd_staff`, and `local_crd_director`, with password `password`. Apply the backend monitoring migration first. The backend's `docs/project-monitoring.md` describes the APIs, progress calculation, and private file storage.
 
 ## Production release
