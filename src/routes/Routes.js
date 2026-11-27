@@ -8,6 +8,7 @@ import { NotificationProvider } from '../context/NotificationContext';
 import Notifications from '../views/Notifications/Notifications';
 import Dashboard from '../views/Dashboard/Dashboard'
 import Login from "../views/Login";
+import ResearcherRegistration from "../views/ResearcherRegistration";
 import { AuthRoute } from "./components/AuthRoute";
 import { PrivateRoute } from "./components/PrivateRoute";
 import NewResearchApplication from "../views/ResearchApplication/NewResearchApplication";
@@ -44,6 +45,7 @@ export default function Routing() {
         <SiteContentProvider><NotificationProvider>
         <Switch>
           <AuthRoute path='/' exact component={Login} />
+          <AuthRoute path='/register' exact component={ResearcherRegistration} />
           <PrivateRoute adminOnly path='/admin/monitoring/:id/clearance' exact component={ClearanceForm} />
           <PrivateRoute adminOnly path='/admin/monitoring/:id' exact component={ProjectMonitoring} />
           <PrivateRoute path='/admin' component={AdminPortal} />

@@ -9,6 +9,14 @@ export default class Auth extends Base {
     });
   };
 
+  registrationOptions = () => this.sendRequest({ path: '/api/v1/user/register/researcher' });
+
+  registerResearcher = data => this.sendRequest({
+    path: '/api/v1/user/register/researcher',
+    method: 'POST',
+    data,
+  });
+
   profile = async (id) => {
     return this.sendRequest({
       path: `/api/v1/user/${id}`,

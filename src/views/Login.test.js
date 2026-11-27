@@ -1,12 +1,13 @@
 /* eslint-disable testing-library/no-unnecessary-act -- Uses native React roots. */
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import Login from './Login';
 import { UserContext } from '../context/UserContext';
 
 const mockPush = jest.fn();
 const mockRefresh = jest.fn();
-jest.mock('react-router-dom', () => ({ useHistory: () => ({ push: mockPush }) }));
+jest.mock('react-router-dom', () => ({ ...jest.requireActual('react-router-dom'), useHistory: () => ({ push: mockPush }) }));
 jest.mock('./ForgotPassword/ForgotPassword', () => () => null);
 
 const originalFetch = global.fetch;
@@ -30,7 +31,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 async function submitLogin() {
-  await act(async () => root.render(<UserContext.Provider value={{ data: { refreshUser: mockRefresh } }}><Login /></UserContext.Provider>));
+  await act(async () => root.render(<UserContext.Provider value={{ data: { refreshUser: mockRefresh } }}><MemoryRouter><Login /></MemoryRouter></UserContext.Provider>));
   await act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 }
 

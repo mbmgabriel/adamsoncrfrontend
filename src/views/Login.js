@@ -2,11 +2,11 @@ import React, { useState, useContext } from "react";
 import { Button, Form } from "react-bootstrap";
 import { FaLock, FaEyeSlash, FaEye, FaUser } from "react-icons/fa";
 import { TiInfoOutline } from "react-icons/ti";
-import Logo from "../assets/image/CRD_Logo.jpg";
+import AuthLayout from "./AuthLayout";
 import CustomModal from "../components/Modal/CustomModal";
 import ForgotPassword from "./ForgotPassword/ForgotPassword";
 import ConfirmationButton from "../components/Buttons/ConfirmationButton";
-import { useHistory } from "react-router-dom";
+import { Link, useHistory } from "react-router-dom";
 import Auth from "../api/Auth";
 import { UserContext } from "../context/UserContext";
 import { formatDisplayName } from "../utils/formatName";
@@ -112,76 +112,71 @@ function Login() {
   }
 
   return (
-    <div className="login_container">
-      <div className="login_logo">
-        <img src={Logo} alt="Adamson University Center for Research and Development" className="logo" />
-        <h1 className="text-center login_title">Research Management Portal</h1>
-      </div>
-      <div className="login_form_container">
-        <Form className="login_form" onSubmit={login}>
-          <div className="login_form_heading">
-            <h2>Welcome back</h2>
-            <p>Sign in with your credentials to get started.</p>
-          </div>
+    <AuthLayout>
+      <Form className="login_form" onSubmit={login}>
+        <div className="login_form_heading">
+          <h2>Welcome back</h2>
+          <p>Sign in with your credentials to get started.</p>
+        </div>
 
-          <Form.Group className="login_field" controlId="login-username">
-            <Form.Label>Username</Form.Label>
-            <Form.Control
-              className="password_input form-control-login"
-              type="text"
-              placeholder="Enter your username"
-              autoComplete="username"
-              onChange={(e) => setUsername(e.target.value)}
-            />
-            <span className="input_icon" aria-hidden="true">
-              <FaUser />
-            </span>
-          </Form.Group>
+        <Form.Group className="login_field" controlId="login-username">
+          <Form.Label>Username</Form.Label>
+          <Form.Control
+            className="password_input form-control-login"
+            type="text"
+            placeholder="Enter your username"
+            autoComplete="username"
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <span className="input_icon" aria-hidden="true">
+            <FaUser />
+          </span>
+        </Form.Group>
 
-          <Form.Group className="login_field" controlId="login-password">
-            <Form.Label>Password</Form.Label>
-            <Form.Control
-              className="password_input form-control-login"
-              type={showPassword ? "text" : "password"}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button
-              type="button"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              aria-pressed={showPassword}
-              className="show_password_icon"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <FaEye aria-hidden="true" /> : <FaEyeSlash aria-hidden="true" />}
-            </button>
-            <span className="input_icon" aria-hidden="true">
-              <FaLock />
-            </span>
-          </Form.Group>
-          <div>
-            <button type="button" className="forgot_password" onClick={() => setForgotPasswordModal(true)}>Forgot Password?</button>
-          </div>
+        <Form.Group className="login_field" controlId="login-password">
+          <Form.Label>Password</Form.Label>
+          <Form.Control
+            className="password_input form-control-login"
+            type={showPassword ? "text" : "password"}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            className="show_password_icon"
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <FaEye aria-hidden="true" /> : <FaEyeSlash aria-hidden="true" />}
+          </button>
+          <span className="input_icon" aria-hidden="true">
+            <FaLock />
+          </span>
+        </Form.Group>
+        <div>
+          <button type="button" className="forgot_password" onClick={() => setForgotPasswordModal(true)}>Forgot Password?</button>
+        </div>
 
-          <Button className="primary" type="submit"> Sign In</Button>
-          <Button type="button" className="secondary">Sign In with Outlook</Button>
+        <Button className="primary" type="submit"> Sign In</Button>
+        <Button type="button" className="secondary">Sign In with Outlook</Button>
 
-          <div className="login_help">
-            <button type="button"
-              onClick={() => setPrivacyModal(true)}
-              className="login-hover">
-              Privacy and Terms of Use
-            </button>
-            <button type="button"
-              onClick={() => setAccountResetModal(true)}
-              className="login-hover"
-            >
-              Account Reset or Reactivation
-            </button>
-          </div>
-        </Form>
-      </div>
+        <p className="login_registration">New researcher? <Link to="/register">Create an account</Link></p>
+        <div className="login_help">
+          <button type="button"
+            onClick={() => setPrivacyModal(true)}
+            className="login-hover">
+            Privacy and Terms of Use
+          </button>
+          <button type="button"
+            onClick={() => setAccountResetModal(true)}
+            className="login-hover"
+          >
+            Account Reset or Reactivation
+          </button>
+        </div>
+      </Form>
 
       {privacyModal && privacyAndTerms()}
       {accountResetModal && accountReset()}
@@ -189,7 +184,7 @@ function Login() {
         <ForgotPassword
           onHide={() => onHide()}
         />}
-    </div>
+    </AuthLayout>
   );
 }
 
