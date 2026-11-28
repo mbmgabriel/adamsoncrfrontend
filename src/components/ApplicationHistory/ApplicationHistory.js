@@ -2,7 +2,7 @@ import usePagination from "../../hooks/usePagination";
 import Pagination from "../PaginationComponent/Pagination";
 import React from "react";
 import Loader from '../Loader/Loader';
-import { FiArrowLeft, FiFileText, FiPlus, FiPrinter } from "react-icons/fi";
+import { FiFileText, FiPlus, FiPrinter } from "react-icons/fi";
 
 const getStatusTone = (status) => {
   const normalizedStatus = String(status || "").trim().toLowerCase();
@@ -29,8 +29,6 @@ function ApplicationHistory({
   nameColumnLabel,
   nameColumnField,
   onCreate,
-  onBack,
-  backLabel = "Back to dashboard",
   onRetry,
   onSelect,
   onPrint,
@@ -52,17 +50,6 @@ function ApplicationHistory({
   return (
     <main className={`application-history ${layoutClass}`} aria-labelledby="application-history-title">
       <section className="application-history__container">
-        {onBack && (
-          <button
-            className="application-history__back-button"
-            onClick={onBack}
-            type="button"
-          >
-            <FiArrowLeft aria-hidden="true" />
-            {backLabel}
-          </button>
-        )}
-
         <header className="application-history__header">
           <div>
             <span className="application-history__eyebrow">Application history</span>

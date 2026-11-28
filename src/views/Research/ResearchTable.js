@@ -7,7 +7,6 @@ import SearchBar from "../../components/Search/SearchBar";
 import { FaFilePdf, FaFileCsv } from "react-icons/fa";
 import { MdOutlineInventory2 } from "react-icons/md";
 import Pagination from "../../components/PaginationComponent/Pagination";
-import DashboardBackButton from "../../components/Navigation/DashboardBackButton";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import { formatDisplayName } from "../../utils/formatName";
@@ -150,9 +149,6 @@ function ResearchTable() {
 
   return (
     <div className="research-table">
-      <div className="page-back-navigation">
-        <DashboardBackButton />
-      </div>
 
       <div className="research-container">
         <div className="research-page-header">

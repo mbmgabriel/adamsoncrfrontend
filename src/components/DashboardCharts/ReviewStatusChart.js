@@ -1,27 +1,25 @@
+import { analyticsStyle, analyticsStatusColor } from "../../constants/analyticsColors";
 import { Cell, Label, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-const data = [
-  { name: "New", value: 6, color: "#c84c4c" },
-  { name: "Revised", value: 5, color: "#d9a514" },
-  { name: "Endorsed", value: 24, color: "#2f855a" },
-];
 
-export default function ReviewStatusChart() {
+
+export default function ReviewStatusChart({ data: sourceData = [], total = 0 }) {
+  const data = sourceData.map(entry => ({ ...entry, color: analyticsStatusColor(entry.name) }));
   return (
-    <article className="dashboard-chart-card">
+    <article className="dashboard-chart-card" style={analyticsStyle("applicationsReviewed")}>
       <header className="dashboard-chart-header">
         <div>
-          <span>CCIT</span>
+          <span>Ongoing proposals</span>
           <h3>Application review status</h3>
         </div>
         <div className="dashboard-chart-total">
-          <strong>35</strong>
+          <strong>{total}</strong>
           <span>Total</span>
         </div>
       </header>
 
       <div className="dashboard-chart-body" role="img" aria-label="Application review status chart">
-        <ResponsiveContainer width="100%" height="100%">
+        {data.some(entry => entry.value > 0) ? <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={data}
@@ -38,7 +36,7 @@ export default function ReviewStatusChart() {
                 <Cell key={i} fill={entry.color} />
               ))}
               <Label
-                value="35 total"
+                value={`${total} total`}
                 position="center"
                 fill="#243b53"
                 fontSize={16}
@@ -56,7 +54,7 @@ export default function ReviewStatusChart() {
               formatter={(value) => <span className="dashboard-chart-legend-label">{value}</span>}
             />
           </PieChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer> : <p className="dashboard-chart-empty">No records to display.</p>}
       </div>
     </article>
   );

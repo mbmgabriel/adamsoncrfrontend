@@ -312,7 +312,7 @@ test('admin can inspect monitoring without checklist edits or file uploads', asy
   expect(container.textContent).toContain('Read-only access');
   expect(container.querySelector('form[aria-label="Edit checklist"]')).toBeNull();
   expect(container.querySelector('input[type="file"]')).toBeNull();
-  expect(container.querySelector('a[href="/admin/monitoring"]')).not.toBeNull();
+  expect(container.querySelector('.monitoring-back')).toBeNull();
   expect(container.querySelector('a[href="/admin/applications"]')).not.toBeNull();
 });
 

@@ -1,4 +1,12 @@
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { analyticsStyle } from "../../constants/analyticsColors";
+import ReviewStatusChart from "../../components/DashboardCharts/ReviewStatusChart";
+import ResearchProposalsChart from "../../components/DashboardCharts/ResearchProposalsChart";
+import PresentedResearchChart from "../../components/DashboardCharts/PresentedResearchChart";
+import AnalyticsPeriodFilter from "../../components/DashboardCharts/AnalyticsPeriodFilter";
+import ProjectMonitoringChart from "../../components/DashboardCharts/ProjectMonitoringChart";
+import PublishedResearchChart from "../../components/DashboardCharts/PublishedResearchChart";
+import DashboardAPI from "../../api/DashboardAPI";
 import MainContainer from "../../components/Layout/MainContainer";
 import CardCustom from "../../components/Card/CardCustom";
 import {
@@ -15,10 +23,6 @@ import { HiGiftTop, HiUserGroup } from "react-icons/hi2";
 import Notifications from "../../components/Notifications/NotificationFeed";
 import { useHistory } from "react-router-dom";
 import { toast } from "react-toastify";
-import ReviewStatusChart from "../../components/DashboardCharts/ReviewStatusChart";
-import ResearchProposalsChart from "../../components/DashboardCharts/ResearchProposalsChart";
-import PresentedResearchChart from "../../components/DashboardCharts/PresentedResearchChart";
-import PublishedResearchChart from "../../components/DashboardCharts/PublishedResearchChart";
 
 import { useSiteContent } from '../../context/SiteContentContext';
 import SiteAnnouncements from '../../components/SiteContent/SiteAnnouncements';
@@ -175,11 +179,38 @@ function Dashboard() {
     });
   }
 
+  const showAnalytics = !isResearcherRole && roleName !== "administrator" && !["1", "2"].includes(role_id);
+  const analyticsApi = useMemo(() => new DashboardAPI(), []);
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsFilter, setAnalyticsFilter] = useState({ period: "all" });
+  const [analyticsError, setAnalyticsError] = useState("");
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsAttempt, setAnalyticsAttempt] = useState(0);
+  const retryAnalytics = useCallback(() => setAnalyticsAttempt(value => value + 1), []);
+  useEffect(() => {
+    if (!showAnalytics) return;
+    let active = true;
+    setAnalyticsLoading(true);
+    setAnalyticsError("");
+    analyticsApi.analytics(analyticsFilter).then(response => {
+      if (!active) return;
+      if (!response.ok) {
+        setAnalytics(null);
+        setAnalyticsError("Analytics could not be loaded. Please try again.");
+      } else setAnalytics(response.data);
+    }).catch(() => {
+      if (!active) return;
+      setAnalytics(null);
+      setAnalyticsError("Analytics could not be loaded. Please try again.");
+    }).finally(() => { if (active) setAnalyticsLoading(false); });
+    return () => { active = false; };
+  }, [analyticsApi, showAnalytics, analyticsAttempt, analyticsFilter]);
   const analyticsSummary = [
-    { label: "Applications reviewed", value: 35, icon: <MdOutlineRateReview /> },
-    { label: "Research proposals", value: 60, icon: <MdOutlineScience /> },
-    { label: "Presented research", value: 11, icon: <MdCoPresent /> },
-    { label: "Published research", value: 17, icon: <MdMenuBook /> },
+    { label: "Applications reviewed", key: "applicationsReviewed", description: "Ongoing research proposal applications", icon: <MdOutlineRateReview /> },
+    { label: "Research proposals", key: "researchProposals", description: "Total research applications", icon: <MdOutlineScience /> },
+    { label: "Presented research", key: "presentedResearch", description: "Submitted presentation assistance requests", icon: <MdCoPresent /> },
+    { label: "Published research", key: "publishedResearch", description: "Submitted incentive requests", icon: <MdMenuBook /> },
+    { label: "Completed projects", key: "completedProjects", description: "Projects with all applicable monitoring requirements complete", icon: <MdOutlineChecklist /> },
   ];
 
   return (
@@ -207,34 +238,37 @@ function Dashboard() {
         <div className="center notification-holder">
           <Notifications />
         </div>
-        {!isResearcherRole && roleName !== "administrator" && (
-          <section className="graph-containers dashboard-analytics">
+        {showAnalytics && (
+          <section className="graph-containers dashboard-analytics" aria-busy={analyticsLoading}>
             <div className="dashboard-analytics-header">
               <div>
                 <div className="dashboard-analytics-eyebrow">Analytics overview</div>
                 <h2>Research activity</h2>
               </div>
-              <div className="dashboard-analytics-date">Updated Jan 28, 2024</div>
+              {analytics && <div className="dashboard-analytics-date">{analytics.scope} · Updated {new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(new Date(analytics.updatedAt))}</div>}
             </div>
 
+            <AnalyticsPeriodFilter onApply={setAnalyticsFilter} loading={analyticsLoading} activeFilter={analyticsFilter} label={analytics?.period?.label || (analyticsError ? "Unavailable" : "All time")} />
+            {analyticsError && <div className="dashboard-analytics-error" role="alert">{analyticsError} <button type="button" onClick={retryAnalytics}>Retry</button></div>}
             <div className="dashboard-kpi-grid">
               {analyticsSummary.map((item) => (
-                <div className="dashboard-kpi" key={item.label}>
+                <div className="dashboard-kpi" key={item.label} title={item.description} style={analyticsStyle(item.key)}>
                   <span className="dashboard-kpi-icon" aria-hidden="true">{item.icon}</span>
                   <div>
-                    <strong>{item.value}</strong>
+                    <strong>{analyticsLoading ? "…" : analytics?.totals?.[item.key] ?? "—"}</strong>
                     <span>{item.label}</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="dashboard-chart-grid">
-              <ReviewStatusChart />
-              <ResearchProposalsChart />
-              <PresentedResearchChart />
-              <PublishedResearchChart />
-            </div>
+            {analytics && !analyticsLoading && <div className="dashboard-chart-grid">
+              <ReviewStatusChart data={analytics.charts.reviewStatus} total={analytics.totals.applicationsReviewed} />
+              <ResearchProposalsChart data={analytics.charts.proposals} total={analytics.totals.researchProposals} />
+              <PresentedResearchChart data={analytics.charts.presented} total={analytics.totals.presentedResearch} />
+              <PublishedResearchChart data={analytics.charts.published} total={analytics.totals.publishedResearch} />
+              <ProjectMonitoringChart data={analytics.charts.monitoring} filtered={Boolean(analytics.period && analytics.period.type !== "all")} />
+            </div>}
           </section>
         )}
       </div>

@@ -13,6 +13,8 @@ import {
   FiUser,
   FiX,
 } from "react-icons/fi";
+import { REVIEW_SECTIONS } from "../../../constants/reviewChecklist";
+import Breadcrumbs from "../../../components/Navigation/Breadcrumbs";
 import FormCard from "../../../components/Card/FormCard";
 import TextInputCustom from "../../../components/Input/TextInputCustom";
 import TransparentLoader from "../../../components/Loader/TransparentLoader";
@@ -197,7 +199,7 @@ function EndorsementDialog({
   );
 }
 
-function SectionHeader({ number, title, description, icon }) {
+function SectionHeader({ number, title, description, icon, reviewControl }) {
   return (
     <div className="research-application__section-header">
       <span className="research-application__section-number" aria-hidden="true">
@@ -207,6 +209,7 @@ function SectionHeader({ number, title, description, icon }) {
         <h2>{number ? `${number}. ${title}` : title}</h2>
         {description && <p>{description}</p>}
       </div>
+      {reviewControl}
     </div>
   );
 }
@@ -334,6 +337,7 @@ function ResearchApplicationReviewForm() {
   const [endorsementDialog, setEndorsementDialog] = useState(null);
   const [endorsementError, setEndorsementError] = useState("");
   const [isEndorsing, setIsEndorsing] = useState(false);
+  const [reviewedSections, setReviewedSections] = useState([]);
   const userID = localStorage.getItem("id");
   const roleID = Number(localStorage.getItem("role_id"));
   const roleName = (localStorage.getItem("role") || "").toLowerCase();
@@ -448,6 +452,7 @@ function ResearchApplicationReviewForm() {
       setWorkflow(null);
       setWorkflowError("");
       setVersionRemarks([]);
+      setReviewedSections([]);
       const api = new ResearchApplicationAPI();
       const [researchResponse, commentsResponse, workflowResponse] = await Promise.all([
         api.getResearchById(id),
@@ -558,6 +563,19 @@ function ResearchApplicationReviewForm() {
   const budgetItems = research?.budget_breakdowns || [];
   const totalAmount = budgetItems.reduce((total, item) => total + (Number(item.amount) || 0), 0);
 
+  const confirmedSections = reviewedSections.filter(key => REVIEW_SECTIONS.some(section => section.key === key));
+  const requiresChecklist = [3, 4, 5, 8].includes(roleID) && Boolean(workflow?.can_endorse || workflow?.can_approve_urb);
+  const checklistComplete = !requiresChecklist || REVIEW_SECTIONS.every(section => reviewedSections.includes(section.key));
+  const sectionReviewControl = key => {
+    if (!requiresChecklist) return null;
+    const section = REVIEW_SECTIONS.find(item => item.key === key);
+    return <label className="review-section-check">
+      <input type="checkbox" aria-label={`Reviewed ${section.label}`} checked={reviewedSections.includes(key)} disabled={isEndorsing}
+        onChange={event => setReviewedSections(current => event.target.checked ? [...current, key] : current.filter(item => item !== key))} />
+      Reviewed
+    </label>;
+  };
+
   const handleViewDocument = (doc) => {
     if (!doc || !doc.document_filepath) {
       alert("No document available");
@@ -575,10 +593,14 @@ function ResearchApplicationReviewForm() {
   };
 
   const updateEndorsementStatus = async () => {
+    if (["endorse", "approve_urb"].includes(reviewAction) && !checklistComplete) {
+      setEndorsementError("Review and check every section before proceeding.");
+      return;
+    }
     setIsEndorsing(true);
     setEndorsementError("");
     try {
-      const response = await new ResearchApplicationAPI().reviewResearch(id, reviewAction, remarks);
+      const response = await new ResearchApplicationAPI().reviewResearch(id, reviewAction, remarks, requiresChecklist ? confirmedSections : undefined);
       if (!response.ok) throw new Error(response.data?.message || "The review could not be saved.");
       setEndorsementDialog("success");
     } catch (error) { setEndorsementError(error.message); }
@@ -586,7 +608,7 @@ function ResearchApplicationReviewForm() {
   };
 
   const onSubmit = () => {
-    if (!workflow?.can_endorse && !workflow?.can_approve_urb) return;
+    if ((!workflow?.can_endorse && !workflow?.can_approve_urb) || !checklistComplete) return;
     setReviewAction(workflow.can_approve_urb ? "approve_urb" : "endorse");
     setEndorsementError("");
     setEndorsementDialog("confirm");
@@ -618,11 +640,11 @@ function ResearchApplicationReviewForm() {
     const pending = loading || loadedResearchId !== id;
     return <main className="application-form research-application review-application">
       <div className="form-container">
+        <Breadcrumbs title={research?.title} />
         <section className="review-workflow" aria-label="Research application">
           <h1>Review Research Application</h1>
           {pending ? <Loader label="Loading application…" /> : <p role="alert">{workflowError || "This application is unavailable."}</p>}
           {!pending && <Button type="button" className="btn-outline-custom" onClick={() => setReviewLoadAttempt(attempt => attempt + 1)}>Retry application</Button>}
-          <Button type="button" className="btn-outline-custom" onClick={() => history.push("/dashboard")}>Back to dashboard</Button>
         </section>
       </div>
     </main>;
@@ -632,6 +654,7 @@ function ResearchApplicationReviewForm() {
     <main className="application-form research-application review-application">
       {loading && <TransparentLoader />}
       <div className="form-container">
+        <Breadcrumbs title={research?.title} />
         <header className="research-application__page-header">
           <div>
             <span className="research-application__eyebrow">Research review</span>
@@ -651,7 +674,7 @@ function ResearchApplicationReviewForm() {
               <div>
                 <span className="review-workflow__eyebrow">Current review stage</span>
                 <h2 className="review-workflow__stage">{workflow ? ({ coordinator_review: "Research coordinator review", chair_review: "Department chairperson endorsement", dean_review: "College dean endorsement", staff_review: "CRD staff endorsement", revision_required: "Revision required", urb_assignment: "URB reviewer assignment", urb_review: "URB review in progress", director_completion: "Ready for completion", completed: "Approved proposal" })[workflow.stage] : workflowError ? "Review status unavailable" : "Loading review status…"}</h2>
-                <p className="review-workflow__description">{workflow && ({ coordinator_review: "Waiting for the coordinator’s decision.", chair_review: "Waiting for the chairperson’s endorsement.", dean_review: "Waiting for the dean’s endorsement.", staff_review: "Waiting for CRD staff endorsement.", revision_required: workflow?.revision_type === "urb_minor" ? "Minor edits requested by URB. Resubmission returns directly to the assigned URB reviewers with the same version number." : "The researcher needs to update and resubmit this application.", urb_assignment: "CRD staff can now select the URB reviewers.", urb_review: "Every assigned URB member must approve before completion.", director_completion: "All URB approvals are in. The director can complete this research.", completed: "This application has finished the research review process." })[workflow.stage]}</p>
+                <p className="review-workflow__description">{workflow && ({ coordinator_review: "Waiting for the coordinator’s decision.", chair_review: "Waiting for the chairperson’s endorsement.", dean_review: "Waiting for the dean’s endorsement.", staff_review: "Waiting for CRD staff endorsement.", revision_required: workflow?.revision_type === "urb_minor" ? "Minor edits requested by URB. Resubmission returns directly to the assigned URB reviewers with the same version number." : "The researcher needs to update and resubmit this application.", urb_assignment: "CRD staff can now select the URB reviewers.", urb_review: "Every assigned URB member must approve before completion.", director_completion: "All required endorsements and any assigned URB approvals are complete. The director can approve this proposal.", completed: "This application has finished the research review process." })[workflow.stage]}</p>
               </div>
             </div>
             {workflow && <span className="review-workflow__version">Version <strong>{workflow.version_number || "1"}</strong></span>}
@@ -665,6 +688,14 @@ function ResearchApplicationReviewForm() {
         </section>
 
         <ReviewProgress currentStep={step} />
+        {requiresChecklist && <section className="review-checklist-progress" aria-label="Review checklist">
+          <div><strong>Review checklist</strong><span aria-live="polite">{confirmedSections.length} of {REVIEW_SECTIONS.length} sections reviewed</span></div>
+          <progress className="review-checklist-progress__accessible" value={confirmedSections.length} max={REVIEW_SECTIONS.length} aria-label="Sections reviewed" />
+          <div className="review-checklist-progress__track" aria-hidden="true">
+            <span className="review-checklist-progress__fill" style={{ transform: `scaleX(${confirmedSections.length / REVIEW_SECTIONS.length})` }} />
+          </div>
+          <p>Check Reviewed on each section across both steps to enable {workflow?.can_approve_urb ? "approval" : "endorsement"}.</p>
+        </section>}
 
         <Form className="form" onSubmit={handleSubmit(onSubmit)}>
           {step === 1 && (
@@ -673,6 +704,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="I"
                   title="Research Overview"
+                  reviewControl={sectionReviewControl("overview")}
                   description="The working title submitted by the research team."
                 />
                 <Form.Group className="research-application__title-field">
@@ -690,6 +722,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="II"
                   title="Research Agenda Category"
+                  reviewControl={sectionReviewControl("agenda")}
                   description="Categories selected for the submitted proposal."
                 />
                 <div className="research-application__category-grid">
@@ -709,6 +742,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="III"
                   title="Purpose of Submission"
+                  reviewControl={sectionReviewControl("purpose")}
                   description="Submission type and the current proposal version."
                 />
                 <div className="research-application__purpose-grid">
@@ -744,6 +778,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="IV"
                   title="Investigators"
+                  reviewControl={sectionReviewControl("investigators")}
                   description="Authors listed on this research application."
                 />
                 <div className="research-application__researchers">
@@ -774,6 +809,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="V"
                   title="Project Details"
+                  reviewControl={sectionReviewControl("project_details")}
                   description="Expected duration and ethics-review requirements."
                 />
                 <div className="research-application__field-grid research-application__field-grid--compact">
@@ -801,6 +837,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="VI"
                   title="Submission Details"
+                  reviewControl={sectionReviewControl("submission_details")}
                   description="Applicant and submission date recorded by the system."
                 />
                 <div className="research-application__field-grid">
@@ -823,6 +860,7 @@ function ResearchApplicationReviewForm() {
                 <SectionHeader
                   number="VII"
                   title="Review decisions"
+                  reviewControl={sectionReviewControl("review_decisions")}
                   description="Departmental endorsements, URB approvals, and final CRD completion."
                 />
                 <div className="research-application__endorsements">
@@ -851,6 +889,7 @@ function ResearchApplicationReviewForm() {
               <FormCard className="research-application__card">
                 <SectionHeader
                   title="Supporting Requirements"
+                  reviewControl={sectionReviewControl("supporting_requirements")}
                   description="Review each submitted document before endorsement."
                   icon={<FiFileText />}
                 />
@@ -943,7 +982,7 @@ function ResearchApplicationReviewForm() {
                   >
                     <div className="review-application__approval-heading">
                       <strong>Endorsement progress</strong>
-                      <span>Coordinator → Chairperson → Dean → CRD staff → URB → Director</span>
+                      <span>Coordinator → Chairperson → Dean → CRD staff → URB (optional) → Director</span>
                     </div>
                     <ol>
                       {approvalProgress.map((approver, index) => (
@@ -1036,6 +1075,7 @@ function ResearchApplicationReviewForm() {
             </>
           )}
 
+          {requiresChecklist && !checklistComplete && step === 2 && <p id="review-checklist-help" className="review-checklist-help">Review all {REVIEW_SECTIONS.length} sections to enable {workflow?.can_approve_urb ? "Approve research" : "Endorse"}.</p>}
           <div className="research-application__actions">
             <Button
               type="button"
@@ -1064,7 +1104,7 @@ function ResearchApplicationReviewForm() {
                   >
                     <FiArrowLeft /> Back
                   </Button>
-                  {workflow?.can_complete && <Button type="button" className="btn-confirmation-custom" disabled={isEndorsing} onClick={completeResearch}>Complete research</Button>}
+                  {workflow?.can_complete && <Button type="button" className="btn-confirmation-custom" disabled={isEndorsing} onClick={completeResearch}>Approve proposal</Button>}
                   {workflow?.can_request_revision && <Button type="button" className="btn-outline-custom" onClick={() => {
                     if (!remarks.trim()) { toast.warning("Add remarks before requesting revision."); return; }
                     setReviewAction("request_revision"); setEndorsementError(""); setEndorsementDialog("confirm");
@@ -1074,7 +1114,8 @@ function ResearchApplicationReviewForm() {
                       <Button
                         type="submit"
                         className="btn-confirmation-custom"
-                        disabled={isEndorsing}
+                        disabled={isEndorsing || !checklistComplete}
+                        aria-describedby={requiresChecklist && !checklistComplete ? "review-checklist-help" : undefined}
                         title={
                           hasAlreadyEndorsed
                             ? "You have already endorsed this application."

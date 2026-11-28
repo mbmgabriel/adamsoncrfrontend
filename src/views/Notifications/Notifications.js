@@ -2,7 +2,6 @@ import { FiBell, FiChevronLeft, FiChevronRight, FiMail } from 'react-icons/fi';
 import { TABLE_PAGE_SIZE } from '../../constants/pagination';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import MainContainer from '../../components/Layout/MainContainer';
-import DashboardBackButton from '../../components/Navigation/DashboardBackButton';
 import NotificationsAPI from '../../api/NotificationsAPI';
 import { useNotifications } from '../../context/NotificationContext';
 import NotificationState from '../../components/Notifications/NotificationState';
@@ -60,7 +59,6 @@ function NotificationInbox() {
     setState({ items: [], next: null, loading: true, error: '' });
   };
   return <MainContainer><div className="notification-page">
-    <DashboardBackButton />
     <section className="notification-feed" aria-label="Notification inbox" aria-busy={busy}>
       <div className="notification-feed-heading"><div><span>Your activity</span><h1>Notifications</h1><p>{unreadCount} unread</p></div>
         <button type="button" disabled={busy || unreadCount === 0} onClick={() => perform(markAllRead)}>Mark all read</button></div>

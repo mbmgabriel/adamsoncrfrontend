@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import OptionalAttachment from "../../components/OptionalAttachment/OptionalAttachment";
 import ApprovalAmount, { isValidApprovalAmount } from "../../components/ApprovalAmount/ApprovalAmount";
 import { printApprovedForm } from "../../utils/printApprovedForm";
+import { applicationBreadcrumbs } from "../../components/Navigation/Breadcrumbs";
 import MainContainer from "../../components/Layout/MainContainer";
 import AdamsonSeal from "../../assets/image/adamson_logo.png";
 import ResearcherApplicationHistory, { initialResearcherHistory, submitterKey } from "../../components/ApplicationHistory/ResearcherApplicationHistory";
 import {
-  FiArrowLeft,
   FiCheckCircle,
   FiEye,
   FiSend,
@@ -434,17 +434,20 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
   };
 
   const isReadOnly = reviewMode || Boolean(selectedApplication);
+  const breadcrumbResearcher = displayedApplications.find(application => submitterKey(application) === historyState.researcherId);
+  const breadcrumbItems = applicationBreadcrumbs({
+    moduleLabel: "Presentation assistance",
+    researcher: !showForm || selectedApplication ? breadcrumbResearcher?.Submitter?.name || breadcrumbResearcher?.name_of_presenter : null,
+    application: selectedApplication ? selectedApplication.research_paper_title || "Application details" : null,
+    creating: showForm && !selectedApplication,
+    onModule: () => { closeForm(); setHistoryState(current => ({ ...current, researcherId: null })); },
+    onResearcher: closeForm,
+  });
 
   return (
-    <MainContainer>
+    <MainContainer breadcrumbItems={breadcrumbItems}>
       {showForm ? (
         <main className="assistance-request" aria-labelledby="assistance-request-title">
-          <div className="application-history__form-navigation">
-            <button type="button" onClick={closeForm}>
-              <FiArrowLeft aria-hidden="true" />
-              {reviewMode ? "Back to requests for approval" : "Back to past applications"}
-            </button>
-          </div>
           <form ref={sheetRef} className="assistance-request__sheet" onSubmit={handleSubmit}>
             <header className="assistance-request__header">
               <div className="assistance-request__brand">
@@ -580,7 +583,6 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
           }
           errorMessage={loadError}
           isLoading={isLoading}
-          onBack={() => history.push("/dashboard")}
           onCreate={openNewApplication}
           onRetry={loadData}
           onSelect={openApplication}

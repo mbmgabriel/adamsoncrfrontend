@@ -1,3 +1,5 @@
+import { MemoryRouter } from "react-router-dom";
+import Breadcrumbs, { applicationBreadcrumbs } from "../Navigation/Breadcrumbs";
 import React, { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import ResearcherApplicationHistory, {
@@ -29,14 +31,15 @@ const applications = [
 function Harness({ rows = applications }) {
   const [state, setState] = useState(initialResearcherHistory);
   const [form, setForm] = useState(null);
-  if (form)
-    return (
-      <>
-        <h1>{form.title} form</h1>
-        <button onClick={() => setForm(null)}>Back to applications</button>
-      </>
-    );
-  return (
+  const researcher = rows.find(application => `account-${application.created_by}` === state.researcherId);
+  const items = applicationBreadcrumbs({
+    moduleLabel: 'Incentive requests',
+    researcher: researcher?.Submitter.name,
+    application: form?.title,
+    onResearcher: () => setForm(null),
+    onModule: () => { setForm(null); setState(current => ({ ...current, researcherId: null })); },
+  });
+  return <MemoryRouter><Breadcrumbs items={items} />{form ? <h1>{form.title} form</h1> : (
     <ResearcherApplicationHistory
       state={state}
       onStateChange={setState}
@@ -47,7 +50,7 @@ function Harness({ rows = applications }) {
       showCreate={false}
       onSelect={setForm}
     />
-  );
+  )}</MemoryRouter>;
 }
 
 test("groups by submitter account despite changing author names and keeps identical names distinct", () => {
@@ -92,13 +95,13 @@ test("preserves search and application status through the complete navigation fl
   expect(screen.queryByText("Research 1")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View form" }));
   expect(screen.getByRole("heading", { name: "Research 2 form" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Back to applications" }));
+  fireEvent.click(screen.getByRole("button", { name: "Mia Cruz" }));
   expect(
     screen
       .getByRole("button", { name: "Approved 1" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Back to researchers" }));
+  fireEvent.click(screen.getByRole("button", { name: "Incentive requests" }));
   expect(screen.getByRole("searchbox").value).toBe("Mia");
 });
 
@@ -115,7 +118,7 @@ test("preserves the researchers page after viewing applications and filters pend
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   const name = screen.getAllByRole("button", { name: "View applications" })[0];
   fireEvent.click(name);
-  fireEvent.click(screen.getByRole("button", { name: "Back to researchers" }));
+  fireEvent.click(screen.getByRole("button", { name: "Incentive requests" }));
   expect(
     screen.getByRole("button", { name: "2" }).getAttribute("aria-current"),
   ).toBe("page");
@@ -124,4 +127,19 @@ test("preserves the researchers page after viewing applications and filters pend
     screen.getByRole("button", { name: "1" }).getAttribute("aria-current"),
   ).toBe("page");
   expect(screen.queryByText("Person 12")).toBeNull();
+});
+
+test('shows status totals and per-researcher counts for the filtered list', () => {
+  render(<Harness />);
+  const summary = screen.getByLabelText('Application totals for listed researchers');
+  const counts = () => [...summary.querySelectorAll('dd')].map(node => Number(node.textContent));
+  expect(counts()).toEqual([1, 1, 1]);
+  const mia = screen.getByText('Mia Cruz').closest('tr');
+  expect(mia.querySelector('[data-label="Awaiting review"]').textContent).toBe('1');
+  expect(mia.querySelector('[data-label="Approved"]').textContent).toBe('1');
+  expect(mia.querySelector('[data-label="Rejected"]').textContent).toBe('0');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Mia' } });
+  expect(counts()).toEqual([1, 1, 0]);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'No matching name' } });
+  expect(counts()).toEqual([0, 0, 0]);
 });

@@ -214,3 +214,47 @@
 
   dd { margin: 0; }
 }
+
+.monitoring-pdf-modal .monitoring-pdf-actions {
+  gap: 12px;
+  padding: 16px 20px;
+  background: #f7f9fc;
+  border-top: 1px solid #dce5ef;
+  .monitoring-pdf-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    margin: 0;
+    border: 1px solid #c5d3e5;
+    border-radius: 8px;
+    background: #fff;
+    color: #163c6b;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease;
+    svg { width: 17px; height: 17px; flex-shrink: 0; }
+    &:hover { background: #edf3fc; border-color: #8caed7; }
+    &:focus-visible { outline: 3px solid #98bdff; outline-offset: 3px; }
+    &--primary {
+      background: #0965dc;
+      border-color: #0965dc;
+      color: #fff;
+      &:hover { background: #0756bd; border-color: #0756bd; }
+    }
+  }
+}
+@media (max-width: 575px) {
+  .monitoring-pdf-modal .monitoring-pdf-actions {
+    padding: 14px 16px;
+    gap: 10px;
+    .monitoring-pdf-action { flex: 1 1 160px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .monitoring-pdf-modal .monitoring-pdf-action { transition: none; }
+}

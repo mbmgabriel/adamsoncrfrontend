@@ -5,7 +5,6 @@ import MainContainer from "../../components/Layout/MainContainer";
 import FormCard from "../../components/Card/FormCard";
 import { FiArrowLeft, FiArrowRight, FiCheck, FiFileText, FiPlus, FiSearch, FiTrash2, FiUsers } from "react-icons/fi";
 import "./urb-review.scss";
-import DashboardBackButton from "../../components/Navigation/DashboardBackButton";
 import ResearchApplicationAPI from "../../api/ResearchApplicationAPI";
 import usePagination from "../../hooks/usePagination";
 import Loader from '../../components/Loader/Loader';
@@ -23,7 +22,7 @@ export default function URBReviewBoard() {
   const [research, setResearch] = useState(null);
   const [workflow, setWorkflow] = useState(null);
   const [members, setMembers] = useState([]);
-  const [selected, setSelected] = useState(["", ""]);
+  const [selected, setSelected] = useState([""]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const isStaff = (localStorage.getItem("role") || "").toLowerCase().includes("crd staff") || Number(localStorage.getItem("role_id")) === 6;
@@ -49,7 +48,7 @@ export default function URBReviewBoard() {
             setResearch(response.data.research);
             setWorkflow(response.data.workflow);
             const existing = response.data.workflow.assigned_urb.map((member) => String(member.user_id));
-            setSelected(existing.length ? existing : ["", ""]);
+            setSelected(existing.length ? existing : [""]);
           }
           if (isStaff) {
             const response = await api.fetchUrbMembers();
@@ -67,9 +66,9 @@ export default function URBReviewBoard() {
   const assign = async (event) => {
     event.preventDefault();
     setError("");
-    const ids = selected.map(Number);
-    if (ids.length < 2 || ids.some((value) => !value) || new Set(ids).size !== ids.length) {
-      setError("Select at least two different URB members. Each reviewer slot must have a member.");
+    const ids = selected.filter(value => value !== "").map(Number);
+    if (ids.some((value) => !value) || new Set(ids).size !== ids.length) {
+      setError("Choose distinct URB members, or leave the selection empty to continue without URB review.");
       return;
     }
     setBusy(true);
@@ -86,16 +85,13 @@ export default function URBReviewBoard() {
   const selectedCount = selected.filter(Boolean).length;
 
   return (
-    <MainContainer activeHeader="Home">
+    <MainContainer activeHeader="Home" breadcrumbTitle={research?.title}>
       <main className="application-form urb-review-board">
         <div className="form-container">
-          <div className="page-back-navigation">
-            {id ? <button type="button" className="page-back-button" onClick={() => history.push("/urb-review")}><FiArrowLeft aria-hidden="true" /> Back to URB board</button> : <DashboardBackButton />}
-          </div>
           <header className="urb-header">
             <div><span className="urb-eyebrow">University Review Board</span>
               <h1>{id ? "Manage URB reviewers" : isStaff ? "URB reviewer assignments" : "Assigned research"}</h1>
-              <p>{id ? "Choose the board members who will review this research application." : isStaff ? "Select a research application to assign or manage its URB reviewers." : "Review the research applications assigned to your account."}</p>
+              <p>{id ? "Optionally choose board members to review this research application." : isStaff ? "Select a research application to assign or manage its URB reviewers." : "Review the research applications assigned to your account."}</p>
             </div>
             <span className="urb-header-tag"><FiUsers /> {id ? `${selectedCount} selected` : `${researches.length} applications`}</span>
           </header>
@@ -128,26 +124,27 @@ export default function URBReviewBoard() {
               </FormCard>
               {isStaff ? <Form onSubmit={assign}>
                 <FormCard className="urb-card urb-assignment-card">
-                  <div className="urb-card-heading"><span className="urb-icon"><FiUsers /></span><div><h2>Assign URB reviewers</h2><p>Select at least two members. You can add more reviewers as needed.</p></div><span className="urb-count">{selectedCount} selected</span></div>
-                  <div className="urb-assignment-note"><FiCheck /><p>Saving records your CRD staff endorsement. All assigned URB members must approve before the director completes the research.</p></div>
+                  <div className="urb-card-heading"><span className="urb-icon"><FiUsers /></span><div><h2>Assign URB reviewers</h2><p>Optional · Add or remove reviewers, then save your changes.</p></div><span className="urb-count">{selectedCount} selected</span></div>
+                  <div className="urb-assignment-note"><FiCheck /><p>Saving records your CRD staff endorsement. Leave reviewers empty to proceed to the director, or assign reviewers who must all approve first.</p></div>
                   {!workflow?.can_assign_urb && <Alert variant="info">{workflow?.stage === "completed" ? "This research is completed. Reviewer assignments are read only." : workflow?.stage === "revision_required" ? "The researcher is making revisions. Reviewer assignments are read only until resubmission." : "Assignments become available after coordinator, chairperson, and dean endorsements."}</Alert>}
                   <div className="urb-reviewer-grid">{selected.map((value, index) => {
                     const member = members.find(entry => String(entry.id) === value);
                     const approved = workflow?.assigned_urb.some(entry => String(entry.user_id) === value && entry.status_id === 6);
                     return <section className={`urb-reviewer-card${approved ? " is-approved" : ""}`} key={index}>
-                      <div className="urb-reviewer-top"><span className="urb-reviewer-number">{index + 1}</span><h3>URB reviewer {index + 1}</h3>{approved && <span className="urb-approved"><FiCheck /> Approved</span>}{selected.length > 2 && <Button type="button" variant="link" className="urb-remove" aria-label={`Remove reviewer ${index + 1}`} disabled={approved || busy || !workflow?.can_assign_urb} onClick={() => setSelected(items => items.filter((_, position) => position !== index))}><FiTrash2 /></Button>}</div>
+                      <div className="urb-reviewer-top"><span className="urb-reviewer-number">{index + 1}</span><h3>URB reviewer {index + 1}</h3>{approved && <span className="urb-approved"><FiCheck /> Approved</span>}<Button type="button" variant="link" className="urb-remove" aria-label={`Remove reviewer ${index + 1}`} disabled={busy || !workflow?.can_assign_urb} onClick={() => setSelected(items => items.filter((_, position) => position !== index))}><FiTrash2 /> Remove</Button></div>
                       <Form.Label htmlFor={`urb-member-${index}`}>Board member <span aria-hidden="true">*</span></Form.Label>
                       <Form.Select id={`urb-member-${index}`} required disabled={approved || busy || !workflow?.can_assign_urb} value={value} onChange={event => setSelected(items => items.map((item, position) => position === index ? event.target.value : item))}>
                         <option value="">Choose a URB member</option>{members.map(entry => <option key={entry.id} value={entry.id} disabled={selected.some((item, position) => position !== index && item === String(entry.id))}>{displayName(entry)}</option>)}
                       </Form.Select>
                       <p className="urb-member-detail">{member ? (member.Department?.dept_name || member.Department?.dept_desc || "University Review Board") : "Member details appear after selection."}</p>
-                      {approved && <p className="urb-lock-note">This member has approved and must remain assigned.</p>}
+                      {approved && <p className="urb-removal-note">Removing this reviewer also removes their approval from the current review.</p>}
                     </section>;
                   })}</div>
+                  {!selected.length && <Alert variant="warning">No URB reviewers selected. Save reviewers to continue without URB review after the required endorsements.</Alert>}
                   <Button type="button" className="btn-outline-custom urb-add" disabled={busy || !workflow?.can_assign_urb || selected.length >= members.length} onClick={() => setSelected(items => [...items, ""])}><FiPlus /> Add reviewer</Button>
-                  {members.length < 2 && <p className="text-danger mt-3">At least two active URB accounts are required.</p>}
+                  {members.length < 1 && <p className="text-danger mt-3">No active URB accounts are available. You can save without assigning reviewers.</p>}
                 </FormCard>
-                <div className="urb-actions"><Button type="button" className="btn-outline-custom" onClick={() => history.push(`/review-form/${id}`)}><FiArrowLeft /> Back to research</Button><Button type="submit" className="btn-confirmation-custom" disabled={busy || !workflow?.can_assign_urb || members.length < 2}>{busy ? "Saving…" : "Save reviewers"} <FiCheck /></Button></div>
+                <div className="urb-actions"><Button type="button" className="btn-outline-custom" onClick={() => history.push(`/review-form/${id}`)}><FiArrowLeft /> Back to research</Button><Button type="submit" className="btn-confirmation-custom" disabled={busy || !workflow?.can_assign_urb}>{busy ? "Saving…" : "Save reviewers"} <FiCheck /></Button></div>
               </Form> : <div className="urb-actions"><Button type="button" className="btn-confirmation-custom" onClick={() => history.push(`/review-form/${id}`)}>Review research <FiArrowRight /></Button></div>}
             </>
           )}

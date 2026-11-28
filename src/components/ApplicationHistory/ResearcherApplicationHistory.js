@@ -53,12 +53,14 @@ export function groupApplications(applications, nameField) {
         email: application.Submitter?.email || application.email_address || "",
         applications: [],
         pending: 0,
+        approved: 0,
+        rejected: 0,
         submittedDate: application.submittedDate,
         latest: submittedAt(application),
       });
     const group = groups.get(key);
     group.applications.push(application);
-    if (statusOf(application) === "pending") group.pending++;
+    group[statusOf(application)]++;
   }
   return [...groups.values()].sort(
     (a, b) =>
@@ -105,8 +107,6 @@ export default function ResearcherApplicationHistory({
         description={selected.email}
         tableTitle="Applications"
         tableDescription={`${selected.applications.length} submitted ${selected.applications.length === 1 ? "application" : "applications"}`}
-        onBack={() => update({ researcherId: null })}
-        backLabel="Back to researchers"
         currentPage={state.applicationPage}
         onPageChange={(applicationPage) => update({ applicationPage })}
         onSelect={props.onSelect}
@@ -251,6 +251,22 @@ export default function ResearcherApplicationHistory({
               "0"
             ),
         },
+        {
+          label: "Approved",
+          render: (group) => (
+            <span className="application-history__status application-history__status--approved">
+              {group.approved}
+            </span>
+          ),
+        },
+        {
+          label: "Rejected",
+          render: (group) => (
+            <span className="application-history__status application-history__status--rejected">
+              {group.rejected}
+            </span>
+          ),
+        },
         { label: "Latest submission", render: (group) => group.submittedDate },
         {
           label: "Actions",
@@ -274,39 +290,69 @@ export default function ResearcherApplicationHistory({
         },
       ]}
       toolbar={
-        <div className="researcher-history__toolbar">
-          <div className="researcher-history__search">
-            <FiSearch aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search by name or email"
-              placeholder="Search by name or email"
-              value={state.query}
-              onChange={(event) =>
-                update({ query: event.target.value, groupPage: 1 })
-              }
-            />
-            {state.query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => update({ query: "", groupPage: 1 })}
+        <>
+          <dl
+            className="researcher-history__summary"
+            aria-label="Application totals for listed researchers"
+            aria-live="polite"
+          >
+            {[
+              ["pending", "Awaiting review"],
+              ["approved", "Approved"],
+              ["rejected", "Rejected"],
+            ].map(([key, label]) => (
+              <div
+                key={key}
+                className={`researcher-history__summary-item researcher-history__summary-item--${key}`}
               >
-                <FiX aria-hidden="true" />
-              </button>
-            )}
+                <dt>{label}</dt>
+                <dd>
+                  {props.isLoading
+                    ? "…"
+                    : props.errorMessage
+                      ? "—"
+                      : filteredGroups.reduce(
+                          (total, group) => total + group[key],
+                          0,
+                        )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="researcher-history__toolbar">
+            <div className="researcher-history__search">
+              <FiSearch aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search by name or email"
+                placeholder="Search by name or email"
+                value={state.query}
+                onChange={(event) =>
+                  update({ query: event.target.value, groupPage: 1 })
+                }
+              />
+              {state.query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => update({ query: "", groupPage: 1 })}
+                >
+                  <FiX aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <label className="researcher-history__pending">
+              <input
+                type="checkbox"
+                checked={state.pendingOnly}
+                onChange={(event) =>
+                  update({ pendingOnly: event.target.checked, groupPage: 1 })
+                }
+              />
+              Awaiting review
+            </label>
           </div>
-          <label className="researcher-history__pending">
-            <input
-              type="checkbox"
-              checked={state.pendingOnly}
-              onChange={(event) =>
-                update({ pendingOnly: event.target.checked, groupPage: 1 })
-              }
-            />
-            Awaiting review
-          </label>
-        </div>
+        </>
       }
     />
   );

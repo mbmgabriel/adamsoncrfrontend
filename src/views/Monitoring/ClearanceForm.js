@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { FiArrowLeft, FiDownload, FiPrinter, FiCheckCircle, FiFileText, FiLoader, FiSave } from 'react-icons/fi';
+import { useParams } from 'react-router-dom';
+import { FiDownload, FiPrinter, FiCheckCircle, FiFileText, FiLoader, FiSave } from 'react-icons/fi';
 import MainContainer from '../../components/Layout/MainContainer';
 import Loader from '../../components/Loader/Loader';
 import MonitoringAPI from '../../api/MonitoringAPI';
@@ -57,8 +57,7 @@ export default function ClearanceForm() {
     setSaveFeedback(null);
   };
   const changeName = (key, index, value) => editDetails({ ...form, [key]: form[key].map((name, i) => i === index ? value : name) });
-  return <MainContainer compactHeader activeHeader="Project monitoring"><main className="monitoring-page clearance-page">
-    <Link className="monitoring-back" to={`${role === 1 ? '/admin/monitoring' : '/project-monitoring'}/${id}`}><FiArrowLeft /> Project monitoring</Link>
+  return <MainContainer compactHeader activeHeader="Project monitoring" breadcrumbTitle={data?.project?.snapshot?.title}><main className="monitoring-page clearance-page">
     <header className="monitoring-heading"><div><span className="monitoring-eyebrow">F-CRD-006 · Final research clearance</span><h1>Researcher clearance form</h1><p>{editor ? 'Fill out your research details, save, and print for office clearance.' : 'View the researcher’s saved details and print for office clearance.'}</p></div></header>
     {!allowed ? <p role="alert">Only researchers, CRD staff, and directors can access clearance forms.</p> : loading ? <div className="monitoring-loading"><Loader label="Loading clearance form…" /></div> : <>
       {error && <p className="monitoring-error" role="alert">{error}</p>}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from 'react-bootstrap';
 import { Link, useParams } from 'react-router-dom';
-import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiClipboard, FiDownload, FiFileText, FiMessageSquare, FiUpload, FiLoader, FiSave } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight, FiExternalLink, FiCheckCircle, FiClipboard, FiDownload, FiFileText, FiMessageSquare, FiUpload, FiLoader, FiSave } from 'react-icons/fi';
 import MainContainer from '../../components/Layout/MainContainer';
 import Loader from '../../components/Loader/Loader';
 import MonitoringAPI from '../../api/MonitoringAPI';
@@ -59,7 +59,7 @@ function MonitoringPdfPreview({ projectId, researcher, onClose }) {
     };
   }, [projectId, researcher]);
 
-  return <Modal show onHide={onClose} size="xl" centered aria-labelledby="monitoring-pdf-title">
+  return <Modal show onHide={onClose} size="xl" centered className="monitoring-pdf-modal" aria-labelledby="monitoring-pdf-title">
     <Modal.Header closeButton><Modal.Title id="monitoring-pdf-title">Monitoring PDF</Modal.Title></Modal.Header>
     <Modal.Body>
       {error ? <p className="monitoring-error" role="alert">{error}</p>
@@ -68,9 +68,9 @@ function MonitoringPdfPreview({ projectId, researcher, onClose }) {
         </div>
         : <div className="monitoring-loading"><Loader label="Preparing monitoring PDF…" /></div>}
     </Modal.Body>
-    {url && <Modal.Footer>
-      <a href={url} target="_blank" rel="noopener noreferrer">Open PDF in a new tab</a>
-      <a href={url} download={`monitoring-checklist-${projectId}.pdf`}>Download preview</a>
+    {url && <Modal.Footer className="monitoring-pdf-actions">
+      <a className="monitoring-pdf-action" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open PDF in a new tab"><FiExternalLink aria-hidden="true" /> Open PDF</a>
+      <a className="monitoring-pdf-action monitoring-pdf-action--primary" href={url} download={`monitoring-checklist-${projectId}.pdf`}><FiDownload aria-hidden="true" /> Download PDF</a>
     </Modal.Footer>}
   </Modal>;
 }
@@ -197,8 +197,7 @@ export default function ProjectMonitoring() {
   const pageStart = (currentPage - 1) * pageSize;
   const visibleProjects = projects.slice(pageStart, pageStart + pageSize);
 
-  return <MainContainer compactHeader activeHeader="Project monitoring"><main className="monitoring-page">
-    <Link className="monitoring-back" to={id ? basePath : '/dashboard'}><FiArrowLeft /> {id ? 'All monitored projects' : 'Dashboard'}</Link>
+  return <MainContainer compactHeader activeHeader="Project monitoring" breadcrumbTitle={data?.project?.snapshot?.title}><main className="monitoring-page">
     <header className="monitoring-heading"><div><span className="monitoring-eyebrow">F-CRD-003 · Research lifecycle</span><h1>Project monitoring</h1><p>{admin ? 'View project progress, requirements, and CRD review history. Read-only access.' : editor ? 'Review submissions and maintain research monitoring checklists.' : 'Track your approved projects, submit requirements, and view CRD feedback.'}</p></div></header>
     {!allowed ? <p role="alert">Project monitoring is available to researchers, CRD staff, and directors.</p> : loading ? <div className="monitoring-loading"><Loader label="Loading project monitoring…" /></div> : error ? <div className="monitoring-empty" role="alert"><h2>Unable to load project monitoring</h2><p>{error}</p><button onClick={() => setRefresh(n => n + 1)}>Retry</button></div> : !id ? <>
       {!projects.length ? <div className="monitoring-empty"><FiClipboard /><h2>No projects in monitoring yet</h2><p>Research appears here after the director completes its approval.</p></div> : <>
