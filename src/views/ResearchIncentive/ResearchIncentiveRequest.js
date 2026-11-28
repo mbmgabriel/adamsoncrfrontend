@@ -4,7 +4,7 @@ import ApprovalAmount, { isValidApprovalAmount } from "../../components/Approval
 import { printApprovedForm } from "../../utils/printApprovedForm";
 import MainContainer from "../../components/Layout/MainContainer";
 import AdamsonSeal from "../../assets/image/adamson_logo.png";
-import ApplicationHistory from "../../components/ApplicationHistory/ApplicationHistory";
+import ResearcherApplicationHistory, { initialResearcherHistory, submitterKey } from "../../components/ApplicationHistory/ResearcherApplicationHistory";
 import {
   FiArrowLeft,
   FiCheckCircle,
@@ -196,6 +196,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
   const sheetRef = useRef(null);
   const [printRequested, setPrintRequested] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [historyState, setHistoryState] = useState(initialResearcherHistory);
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
   const [files, setFiles] = useState({});
@@ -266,6 +267,8 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
     ...application,
     id: application.id ?? application.incentive_form_id ?? index + 1,
     status: getStatusName(application),
+    reviewStatusId: getApplicationStatusId(application, 3),
+    categoryLabel: (application.incentive_type_ids ?? [application.incentive_type_id]).map(id => incentiveTypes.find(type => Number(type.id) === Number(id))?.name).filter(Boolean).join(", "),
     submittedDate: formatDisplayDate(getCreatedDate(application)),
     title: application.title_of_work || "Untitled research",
   }));
@@ -278,6 +281,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
   };
 
   const openApplication = (application) => {
+    setHistoryState(current => ({ ...current, researcherId: submitterKey(application) }));
     setSelectedApplication(application);
     setForm(applicationToForm(application, attachments));
     setShowForm(true);
@@ -293,6 +297,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
       setLoadError('This application is unavailable or you no longer have access to it.');
       return;
     }
+    setHistoryState(current => ({ ...current, researcherId: submitterKey(application) }));
     setSelectedApplication(application);
     setForm(applicationToForm(application, attachments));
     setShowForm(true);
@@ -584,7 +589,10 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
           </form>
         </main>
       ) : (
-        <ApplicationHistory
+        <ResearcherApplicationHistory
+          state={historyState}
+          onStateChange={setHistoryState}
+          categoryLabel="Category"
           title={reviewMode ? "Incentive Applications" : "Research Incentive Requests"}
           description={reviewMode
             ? "Review submitted publication, citation, and H-index incentive applications."

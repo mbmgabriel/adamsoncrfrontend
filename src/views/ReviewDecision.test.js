@@ -65,6 +65,7 @@ describe.each([
     };
     await act(async () => root.render(<Component reviewMode />));
     act(() => container.querySelector("tbody tr").click());
+    act(() => container.querySelector("tbody tr").click());
     const actions = container.querySelectorAll(".publication-incentive__review-actions button");
     expect(actions).toHaveLength(2);
     actions.forEach((button) => {
@@ -93,6 +94,7 @@ describe.each([
     mockApplication = { id: 1, status_id: 3 };
     await act(async () => root.render(<Component reviewMode />));
     act(() => container.querySelector("tbody tr").click());
+    act(() => container.querySelector("tbody tr").click());
     const actions = container.querySelectorAll(".publication-incentive__review-actions button");
     expect(actions[0].disabled).toBe(false);
     expect(actions[1].disabled).toBe(false);
@@ -115,6 +117,7 @@ describe.each([
     mockApplication = { id: 1, status_id: 3 };
     await act(async () => root.render(<Component reviewMode />));
     act(() => container.querySelector("tbody tr").click());
+    act(() => container.querySelector("tbody tr").click());
     await act(async () => container.querySelector(".publication-incentive__review-button--reject").click());
     expect(mockSendRequest).toHaveBeenCalledWith({
       path: `/api/v1/endorsements/status/1/${formTypeId}`, method: "PUT", data: { status_id: 11 },
@@ -124,6 +127,7 @@ describe.each([
   test.each([1, 10, 11])("enables print only for an approved researcher request (status %s)", async (statusId) => {
     mockApplication = { id: 1, status_id: statusId, approved_amount: '2500.50' };
     await act(async () => root.render(<Component />));
+    act(() => container.querySelector('tbody tr').click());
     const button = container.querySelector('.application-history__print-button');
     expect(button).not.toBeNull();
     expect(button.disabled).toBe(statusId !== 10);
@@ -142,6 +146,7 @@ describe.each([
     mockSupportsAmount = false;
     mockApplication = { id: 1, status_id: 3 };
     await act(async () => root.render(<Component reviewMode />));
+    act(() => container.querySelector("tbody tr").click());
     act(() => container.querySelector("tbody tr").click());
     expect(container.querySelector('.approval-amount-error')).toBeNull();
     const input = container.querySelector('#approved-amount');

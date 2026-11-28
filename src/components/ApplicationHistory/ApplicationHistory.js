@@ -13,6 +13,14 @@ const getStatusTone = (status) => {
 
 function ApplicationHistory({
   applications = [],
+  columns,
+  toolbar,
+  countLabel = 'applications',
+  currentPage,
+  onPageChange,
+  layoutClass = '',
+  actionLabel = 'View application',
+
   description,
   emptyMessage,
   emptyTitle = "No past applications yet",
@@ -22,22 +30,27 @@ function ApplicationHistory({
   nameColumnField,
   onCreate,
   onBack,
+  backLabel = "Back to dashboard",
   onRetry,
   onSelect,
   onPrint,
   canPrint = () => false,
   showApplicationId = true,
   showCreate = true,
+  showEmptyCreate = true,
   tableDescription = "Review the applications you have previously submitted.",
   tableTitle = "Past applications",
   title,
 }) {
-  const { displayedItems, ...pagination } = usePagination(applications);
+  const localPagination = usePagination(applications);
+  const page = Math.min(currentPage ?? localPagination.page, Math.max(1, localPagination.totalPages));
+  const pagination = { ...localPagination, page, setPage: onPageChange || localPagination.setPage };
+  const displayedItems = applications.slice((page - 1) * pagination.pageSize, page * pagination.pageSize);
   const showNameColumn = Boolean(nameColumnLabel && nameColumnField);
-  const columnCount = 3 + Number(showApplicationId) + Number(showNameColumn) + Number(Boolean(onPrint));
+  const columnCount = columns?.length || 3 + Number(showApplicationId) + Number(showNameColumn) + Number(Boolean(onPrint));
 
   return (
-    <main className="application-history" aria-labelledby="application-history-title">
+    <main className={`application-history ${layoutClass}`} aria-labelledby="application-history-title">
       <section className="application-history__container">
         {onBack && (
           <button
@@ -46,7 +59,7 @@ function ApplicationHistory({
             type="button"
           >
             <FiArrowLeft aria-hidden="true" />
-            Back to dashboard
+            {backLabel}
           </button>
         )}
 
@@ -82,26 +95,29 @@ function ApplicationHistory({
               <p>{tableDescription}</p>
             </div>
             <span aria-live="polite">
-              {applications.length} {applications.length === 1 ? "application" : "applications"}
+              {applications.length} {applications.length === 1 ? countLabel.replace(/s$/, "") : countLabel}
             </span>
           </div>
 
+          {toolbar}
           <div className="application-history__table-scroll">
             <table>
               <thead>
                 <tr>
+                  {columns ? columns.map(column => <th key={column.label}>{column.label}</th>) : <>
                   {showApplicationId && <th className="application-history__id-column">ID</th>}
                   <th className="application-history__title-column">Research title</th>
                   {showNameColumn && <th className="application-history__name-column">{nameColumnLabel}</th>}
                   <th>Date submitted</th>
                   <th>Status</th>
                   {onPrint && <th>Actions</th>}
+                  </>}
                 </tr>
               </thead>
               <tbody>
                 {displayedItems.map((application) => (
                   <tr
-                    aria-label={onSelect ? `View application ${application.id}` : undefined}
+                    aria-label={onSelect ? `${actionLabel} ${application.title || application.id}` : undefined}
                     className={onSelect ? "application-history__selectable-row" : undefined}
                     key={application.id}
                     onClick={onSelect ? () => onSelect(application) : undefined}
@@ -114,6 +130,7 @@ function ApplicationHistory({
                     } : undefined}
                     tabIndex={onSelect ? 0 : undefined}
                   >
+                    {columns ? columns.map(column => <td key={column.label} data-label={column.label}>{column.render(application)}</td>) : <>
                     {showApplicationId && <td className="application-history__id-column" data-label="ID">{application.id}</td>}
                     <td data-label="Research title">
                       <span className="application-history__cell-text application-history__cell-text--title" title={application.title}>
@@ -144,6 +161,7 @@ function ApplicationHistory({
                           </button>
                       </td>
                     )}
+                    </>}
                   </tr>
                 ))}
 
@@ -182,7 +200,7 @@ function ApplicationHistory({
                         <FiFileText aria-hidden="true" />
                         <strong>{emptyTitle}</strong>
                         <span>{emptyMessage}</span>
-                        {showCreate && (
+                        {showCreate && showEmptyCreate && (
                           <button onClick={onCreate} type="button">
                             <FiPlus aria-hidden="true" />
                             Create your first application

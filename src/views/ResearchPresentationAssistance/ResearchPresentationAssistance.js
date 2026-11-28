@@ -4,7 +4,7 @@ import ApprovalAmount, { isValidApprovalAmount } from "../../components/Approval
 import { printApprovedForm } from "../../utils/printApprovedForm";
 import MainContainer from "../../components/Layout/MainContainer";
 import AdamsonSeal from "../../assets/image/adamson_logo.png";
-import ApplicationHistory from "../../components/ApplicationHistory/ApplicationHistory";
+import ResearcherApplicationHistory, { initialResearcherHistory, submitterKey } from "../../components/ApplicationHistory/ResearcherApplicationHistory";
 import {
   FiArrowLeft,
   FiCheckCircle,
@@ -157,6 +157,7 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
   const attachmentInput = useRef({});
   const [printRequested, setPrintRequested] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [historyState, setHistoryState] = useState(initialResearcherHistory);
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
   const [attachments, setAttachments] = useState({});
@@ -223,6 +224,8 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
     ...application,
     id: application.id ?? application.request_assistance_form_id ?? index + 1,
     status: getStatusName(application),
+    reviewStatusId: getApplicationStatusId(application, 2),
+    categoryLabel: application.conference_title,
     submittedDate: formatDisplayDate(getCreatedDate(application)),
     title: application.research_paper_title || "Untitled research paper",
   }));
@@ -235,6 +238,7 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
   };
 
   const openApplication = (application) => {
+    setHistoryState(current => ({ ...current, researcherId: submitterKey(application) }));
     setSelectedApplication(application);
     setForm(applicationToForm(application, proofRequirements));
     setShowForm(true);
@@ -250,6 +254,7 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
       setLoadError('This application is unavailable or you no longer have access to it.');
       return;
     }
+    setHistoryState(current => ({ ...current, researcherId: submitterKey(application) }));
     setSelectedApplication(application);
     setForm(applicationToForm(application, proofRequirements));
     setShowForm(true);
@@ -553,7 +558,10 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
           </form>
         </main>
       ) : (
-        <ApplicationHistory
+        <ResearcherApplicationHistory
+          state={historyState}
+          onStateChange={setHistoryState}
+          categoryLabel="Conference"
           applications={displayedApplications}
           nameColumnLabel="Name of Presenter"
           nameColumnField="name_of_presenter"
