@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Modal } from 'react-bootstrap';
 import { Link, useParams } from 'react-router-dom';
 import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiClipboard, FiDownload, FiFileText, FiMessageSquare, FiUpload, FiLoader, FiSave } from 'react-icons/fi';
 import MainContainer from '../../components/Layout/MainContainer';
@@ -6,29 +7,85 @@ import Loader from '../../components/Loader/Loader';
 import MonitoringAPI from '../../api/MonitoringAPI';
 import './monitoring.scss';
 import { createMonitoringPdf } from '../../utils/monitoringDocuments';
+import { renderMonitoringPdf } from '../../utils/renderMonitoringPdf';
 import { monitoringToday } from '../../utils/monitoringDates';
+import { monitoringStatuses as statuses } from '../../constants/monitoring';
 
 const api = new MonitoringAPI();
-const statuses = { pending: 'Pending', submitted: 'For review', changes: 'Changes requested', complete: 'Complete', na: 'Not applicable' };
 const sections = { proposal: 'Proposal & undertaking', implementation: 'Conduct, funds & liquidation', clearance: 'Manuscript & clearance' };
 const day = value => value ? new Date(value.length === 10 ? `${value}T00:00:00` : value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
 const failure = response => response.data?.message || 'Project monitoring is unavailable. Please retry.';
 const duration = value => /^\d+(\.\d+)?$/.test(String(value || '')) ? `${value} semester${Number(value) === 1 ? '' : 's'}` : value || '—';
+
+function visibleChecklistItems(items, researcher) {
+  return researcher ? items.filter(item => item.status !== 'na') : items;
+}
 
 function Progress({ value }) {
   return <div className="monitoring-progress"><div><strong>Checklist completion</strong><strong>{value.percent}%</strong></div><progress aria-label="Project monitoring completion" value={value.percent} max="100" /><div className="monitoring-muted"><span>{value.completed} of {value.applicable} applicable requirements complete</span><span>{value.excluded} not applicable</span></div></div>;
 }
 function Badge({ status }) { return <span className={`monitoring-badge is-${status}`}>{statuses[status]}</span>; }
 
+function MonitoringPdfPreview({ projectId, researcher, onClose }) {
+  const [url, setUrl] = useState('');
+  const [pages, setPages] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl;
+    async function load() {
+      try {
+        const response = await api.detail(projectId);
+        if (controller.signal.aborted) return;
+        if (!response.ok) { setError(failure(response)); return; }
+        const data = response.data;
+        const pdf = createMonitoringPdf({ ...data, items: visibleChecklistItems(data.items, researcher) }, { preview: true });
+        const blob = pdf.output('blob');
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+        const rendered = await renderMonitoringPdf(blob, controller.signal);
+        if (!controller.signal.aborted) setPages(rendered);
+      } catch {
+        if (!controller.signal.aborted) setError(objectUrl
+          ? 'The preview could not be displayed. Open or download the PDF below.'
+          : 'The monitoring PDF could not be prepared. Close the preview and try again.');
+      }
+    }
+    load();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [projectId, researcher]);
+
+  return <Modal show onHide={onClose} size="xl" centered aria-labelledby="monitoring-pdf-title">
+    <Modal.Header closeButton><Modal.Title id="monitoring-pdf-title">Monitoring PDF</Modal.Title></Modal.Header>
+    <Modal.Body>
+      {error ? <p className="monitoring-error" role="alert">{error}</p>
+        : pages ? <div className="monitoring-pdf-pages" aria-label="Monitoring checklist PDF" tabIndex="0">
+          {pages.map((src, index) => <img key={index} src={src} alt={`Monitoring checklist, page ${index + 1} of ${pages.length}`} />)}
+        </div>
+        : <div className="monitoring-loading"><Loader label="Preparing monitoring PDF…" /></div>}
+    </Modal.Body>
+    {url && <Modal.Footer>
+      <a href={url} target="_blank" rel="noopener noreferrer">Open PDF in a new tab</a>
+      <a href={url} download={`monitoring-checklist-${projectId}.pdf`}>Download preview</a>
+    </Modal.Footer>}
+  </Modal>;
+}
+
 export default function ProjectMonitoring() {
   const { id } = useParams();
   const role = Number(localStorage.getItem('role_id'));
   const admin = role === 1;
+  const researcher = role === 2;
   const basePath = admin ? '/admin/monitoring' : '/project-monitoring';
   const allowed = [1, 2, 6, 7].includes(role);
   const editor = [6, 7].includes(role);
   const [data, setData] = useState(null);
   const [page, setPage] = useState(1);
+  const [previewId, setPreviewId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -56,15 +113,20 @@ export default function ProjectMonitoring() {
       if (!response.ok) { setError(failure(response)); return; }
       setData(response.data);
       if (id) {
-        const items = response.data.items;
+        const items = visibleChecklistItems(response.data.items, researcher);
         const chosen = items.find(i => i.id === selectedRef.current) || items.find(i => i.status === (editor ? 'submitted' : 'changes')) || items[0];
         setSelected(chosen?.id); setSection(chosen?.section || 'proposal');
       }
     }).catch(() => { if (active) setError('Cannot connect to project monitoring. Please retry.'); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; scope.active = false; };
-  }, [id, allowed, editor, refresh]);
+  }, [id, allowed, editor, researcher, refresh]);
 
-  const item = data?.items?.find(i => i.id === selected);
+  const items = data?.items || [];
+  const visibleItems = visibleChecklistItems(items, researcher);
+  const sectionItems = visibleItems.filter(row => row.section === section);
+  const item = sectionItems.find(row => row.id === selected) || sectionItems[0];
+  const hiddenIds = new Set(researcher ? items.filter(row => row.status === 'na').map(row => row.id) : []);
+  const visibleEvents = data?.events?.filter(event => !hiddenIds.has(event.item_id)) || [];
   const acceptsExcel = /^liquidation_[123]$/.test(item?.key);
   useEffect(() => {
     selectedRef.current = item?.id || null;
@@ -147,9 +209,13 @@ export default function ProjectMonitoring() {
             <div className="monitoring-project-top"><span>Research #{project.research_id}</span><span className={`monitoring-badge ${project.progress.finished ? 'is-complete' : 'is-submitted'}`}>{project.progress.finished ? 'Monitoring complete' : 'In progress'}</span></div>
             <div className="monitoring-project-info"><h2 title={project.snapshot.title}>{project.snapshot.title}</h2><p className="monitoring-project-names" title={names}>{names || 'Researcher not specified'}</p><p className="monitoring-project-affiliation monitoring-muted" title={affiliation}>{affiliation || 'Affiliation not specified'}</p></div>
             <Progress value={project.progress} />
-            <Link className="monitoring-primary monitoring-open" to={`/project-monitoring/${project.id}`}>{editor ? 'Review checklist' : 'View project'} <FiArrowRight /></Link>
+            <div className="monitoring-project-actions">
+              <Link className="monitoring-primary monitoring-open" to={`/project-monitoring/${project.id}`}>{editor ? 'Review checklist' : 'View project'} <FiArrowRight /></Link>
+              <button type="button" aria-haspopup="dialog" onClick={() => setPreviewId(project.id)}><FiFileText aria-hidden="true" /> View monitoring PDF</button>
+            </div>
           </article>;
         })}</div>
+        {previewId != null && <MonitoringPdfPreview key={previewId} projectId={previewId} researcher={researcher} onClose={() => setPreviewId(null)} />}
         <nav className="monitoring-pagination" aria-label="Project pagination">
           <p aria-live="polite">Showing <strong>{pageStart + 1}–{Math.min(pageStart + pageSize, projects.length)}</strong> of <strong>{projects.length}</strong> projects</p>
           <div><button aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><FiArrowLeft /> Previous</button><span>Page {currentPage} of {pageCount}</span><button aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next <FiArrowRight /></button></div>
@@ -162,14 +228,14 @@ export default function ProjectMonitoring() {
       <h2 className="monitoring-form-title">Research project monitoring checklist form</h2><p className="monitoring-muted">Completion reflects CRD-verified requirements. Not applicable items are excluded.</p>
       {notice && <p className="monitoring-notice" role="status"><FiCheckCircle /> {notice}</p>}
       {actionError && <p className="monitoring-error" role="alert">{actionError}</p>}
-      <nav className="monitoring-tabs" aria-label="Checklist sections">{Object.entries(sections).map(([key, label]) => <button key={key} disabled={busy} aria-pressed={section === key} onClick={() => { setSection(key); setSelected(data.items.find(i => i.section === key)?.id); setActionError(''); }}>{label}</button>)}</nav>
-      <div className="monitoring-layout"><section className="monitoring-checklist" aria-label="Research process checklist"><div className="monitoring-table-head"><span>Research process</span><span>Submitted</span><span>Returned</span></div>{data.items.filter(row => row.section === section).map(row => <button className="monitoring-checklist-row" key={row.id} disabled={busy} aria-pressed={selected === row.id} onClick={() => { setSelected(row.id); setNotice(''); }}><span><strong>{row.label}</strong><Badge status={row.status} /></span><span>{day(row.submitted_on)}</span><span>{day(row.returned_on)}</span></button>)}</section>
-      {item && <aside className="monitoring-detail" aria-label="Selected requirement"><Badge status={item.status} /><h3>{item.label}</h3><p className="monitoring-muted">{item.requires_file ? 'Researcher document' : 'Supporting attachments accepted'}{item.conditional ? ' · Conditional requirement' : ' · Required'}</p>
+      <nav className="monitoring-tabs" aria-label="Checklist sections">{Object.entries(sections).map(([key, label]) => <button key={key} disabled={busy} aria-pressed={section === key} onClick={() => { setSection(key); setSelected(visibleItems.find(i => i.section === key)?.id); setActionError(''); }}>{label}</button>)}</nav>
+      <div className="monitoring-layout"><section className="monitoring-checklist" aria-label="Research process checklist"><div className="monitoring-table-head"><span>Research process</span><span>Submitted</span><span>Returned</span></div>{sectionItems.map(row => <button className={`monitoring-checklist-row${row.status === 'na' ? ' is-na' : ''}`} key={row.id} disabled={busy} aria-pressed={item?.id === row.id} onClick={() => { setSelected(row.id); setNotice(''); }}><span><strong>{row.label}</strong><Badge status={row.status} /></span><span>{day(row.submitted_on)}</span><span>{day(row.returned_on)}</span></button>)}{!sectionItems.length && <p className="monitoring-checklist-empty monitoring-muted">No applicable requirements in this section.</p>}</section>
+      {item && <aside className="monitoring-detail" aria-label="Selected requirement"><Badge status={item.status} /><h3>{item.label}</h3><p className="monitoring-muted">{item.requires_file ? 'Researcher document' : 'Supporting attachments accepted'}{item.conditional && ' · Conditional requirement'}</p>
         {/^liquidation_[123]$/.test(item.key) && <div className="monitoring-template"><a href={`${process.env.PUBLIC_URL || ''}/templates/liquidation-template.xlsx`} download="Liquidation-Template.xlsx"><FiDownload aria-hidden="true" /> Download liquidation template</a><p>Excel workbook · Use for liquidation of Tranches 1, 2, and 3.</p></div>}
         <section className="monitoring-files" aria-label="Attachment history"><h4>Attachments</h4>{item.attachments.length ? item.attachments.map((attachment, index) => <div className="monitoring-file" key={attachment.id}><FiFileText aria-hidden="true" /><div><strong>{attachment.filename}</strong><span>{index === 0 ? 'Latest' : 'Previous version'} · {day(attachment.created_at)} · {Math.max(1, Math.ceil(attachment.byte_size / 1024))} KB</span></div><button aria-label={`Download ${attachment.filename}`} disabled={downloading !== null} onClick={() => download(attachment)}>{downloading === attachment.id ? '…' : <FiDownload />}</button></div>) : <p className="monitoring-muted">No attachment submitted.</p>}</section>
-        {editor ? <form onSubmit={save} aria-label="Edit checklist"><fieldset disabled={busy}><div className="monitoring-dates"><label>Date submitted<input type="date" value={form.submitted_on || ''} onChange={e => setForm({ ...form, submitted_on: e.target.value })} /></label><label>Date returned<input type="date" value={form.returned_on || ''} onChange={e => setForm({ ...form, returned_on: e.target.value })} /></label></div><label>Remarks<textarea rows="4" maxLength="5000" value={form.remarks || ''} onChange={e => setForm({ ...form, remarks: e.target.value })} placeholder="Feedback, consultation notes, or reason for applicability…" required={['na','changes'].includes(form.status)} /></label><label>Checklist status<select value={form.status || 'pending'} onChange={e => setForm({ ...form, status: e.target.value, submitted_on: e.target.value === 'complete' && !form.submitted_on ? monitoringToday() : form.submitted_on })}>{Object.entries(statuses).filter(([key]) => key !== 'na' || item.conditional).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button type="submit" className="monitoring-primary monitoring-submit" disabled={busy} aria-busy={busy}><span className="monitoring-submit-icon" aria-hidden="true">{busy ? <FiLoader className="monitoring-submit-spinner" /> : <FiSave />}</span><span>{busy ? 'Saving…' : 'Save checklist'}</span></button></fieldset></form> : <><h4><FiMessageSquare /> CRD remarks</h4><p className="monitoring-remarks">{item.remarks || 'No remarks yet.'}</p><p className="monitoring-muted">Submitted: {day(item.submitted_on)}<br />Returned: {day(item.returned_on)}</p>{!admin && item.status !== 'na' ? <form onSubmit={submitFile} aria-label="Submit requirement"><fieldset disabled={busy}><label>{item.attachments.length ? 'Attach a new version' : 'Attach requirement'}<input ref={fileInput} type="file" accept={acceptsExcel ? '.pdf,.png,.jpg,.jpeg,.xls,.xlsx' : '.pdf,.png,.jpg,.jpeg'} onChange={e => setFile(e.target.files[0] || null)} /></label><p className="monitoring-muted">{acceptsExcel ? 'PDF, PNG, JPEG, or Excel (.xls, .xlsx)' : 'PDF, PNG, or JPEG'} · Maximum 20 MB. New versions require CRD review.</p><button type="submit" className="monitoring-primary monitoring-submit" disabled={busy || !file} aria-busy={busy}><span className="monitoring-submit-icon" aria-hidden="true">{busy ? <FiLoader className="monitoring-submit-spinner" /> : <FiUpload />}</span><span>{busy ? 'Uploading…' : 'Submit file'}</span></button></fieldset></form> : <p className="monitoring-muted">{admin ? 'Read-only access. Checklist decisions remain with CRD staff and the director.' : <>This requirement is marked not applicable. CRD staff or the director must reactivate it before you can attach files.</>}</p>}</>}
+        {editor ? <form onSubmit={save} aria-label="Edit checklist"><fieldset disabled={busy}><div className="monitoring-dates"><label>Date submitted<input type="date" value={form.submitted_on || ''} onChange={e => setForm({ ...form, submitted_on: e.target.value })} /></label><label>Date returned<input type="date" value={form.returned_on || ''} onChange={e => setForm({ ...form, returned_on: e.target.value })} /></label></div><label>Remarks<textarea rows="4" maxLength="5000" value={form.remarks || ''} onChange={e => setForm({ ...form, remarks: e.target.value })} placeholder="Feedback, consultation notes, or reason for applicability…" required={['na','changes'].includes(form.status)} /></label><label>Checklist status<select value={form.status || 'pending'} onChange={e => setForm({ ...form, status: e.target.value, submitted_on: e.target.value === 'complete' && !form.submitted_on ? monitoringToday() : form.submitted_on })}>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button type="submit" className="monitoring-primary monitoring-submit" disabled={busy} aria-busy={busy}><span className="monitoring-submit-icon" aria-hidden="true">{busy ? <FiLoader className="monitoring-submit-spinner" /> : <FiSave />}</span><span>{busy ? 'Saving…' : 'Save checklist'}</span></button></fieldset></form> : <><h4><FiMessageSquare /> CRD remarks</h4><p className="monitoring-remarks">{item.remarks || 'No remarks yet.'}</p><p className="monitoring-muted">Submitted: {day(item.submitted_on)}<br />Returned: {day(item.returned_on)}</p>{researcher ? <form onSubmit={submitFile} aria-label="Submit requirement"><fieldset disabled={busy}><label>{item.attachments.length ? 'Attach a new version' : 'Attach requirement'}<input ref={fileInput} type="file" accept={acceptsExcel ? '.pdf,.png,.jpg,.jpeg,.xls,.xlsx' : '.pdf,.png,.jpg,.jpeg'} onChange={e => setFile(e.target.files[0] || null)} /></label><p className="monitoring-muted">{acceptsExcel ? 'PDF, PNG, JPEG, or Excel (.xls, .xlsx)' : 'PDF, PNG, or JPEG'} · Maximum 20 MB. New versions require CRD review.</p><button type="submit" className="monitoring-primary monitoring-submit" disabled={busy || !file} aria-busy={busy}><span className="monitoring-submit-icon" aria-hidden="true">{busy ? <FiLoader className="monitoring-submit-spinner" /> : <FiUpload />}</span><span>{busy ? 'Uploading…' : 'Submit file'}</span></button></fieldset></form> : <p className="monitoring-muted">Read-only access. Checklist decisions remain with CRD staff and the director.</p>}</>}
       </aside>}</div>
-      <section className="monitoring-history"><h2>Monitoring history</h2><div className="monitoring-history-content" role="region" aria-label="Monitoring history entries" tabIndex="0">{data.events.map(event => <article key={event.id}><span className="monitoring-history-dot" /><div><strong>{event.action === 'enrolled' ? 'Research entered project monitoring' : event.action === 'file_submitted' ? 'Requirement file submitted' : event.action === 'clearance_saved' ? 'Researcher clearance details saved' : 'Checklist updated'}</strong><p>{data.items.find(i => i.id === event.item_id)?.label}</p><span className="monitoring-history-actor">{event.actor_display_name || (event.actor_id ? 'Unavailable user' : 'System')}{event.actor_role && <> · {event.actor_role}</>} · {day(event.created_at)}</span>{event.changes && event.action === 'checklist_updated' && <details><summary>View changes</summary><ChangeDetails changes={event.changes} /></details>}</div></article>)}</div></section>
+      <section className="monitoring-history"><h2>Monitoring history</h2><div className="monitoring-history-content" role="region" aria-label="Monitoring history entries" tabIndex="0">{visibleEvents.map(event => <article key={event.id}><span className="monitoring-history-dot" /><div><strong>{event.action === 'enrolled' ? 'Research entered project monitoring' : event.action === 'file_submitted' ? 'Requirement file submitted' : event.action === 'clearance_saved' ? 'Researcher clearance details saved' : 'Checklist updated'}</strong><p>{visibleItems.find(i => i.id === event.item_id)?.label}</p><span className="monitoring-history-actor">{event.actor_display_name || (event.actor_id ? 'Unavailable user' : 'System')}{event.actor_role && <> · {event.actor_role}</>} · {day(event.created_at)}</span>{event.changes && event.action === 'checklist_updated' && <details><summary>View changes</summary><ChangeDetails changes={event.changes} /></details>}</div></article>)}</div></section>
     </>}
   </main></MainContainer>;
 }

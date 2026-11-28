@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Form, Modal } from "react-bootstrap";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import {
   FiArrowLeft,
   FiArrowRight,
@@ -34,13 +34,6 @@ const DOCUMENT_TYPES = [
   { id: 3, document_name: "Researcher/s Curriculum Vitae (CV)" },
   { id: 6, document_name: "Gantt Chart" },
   { id: 7, document_name: "Detailed Budget Breakdown" },
-];
-
-const BUDGET_BREAKDOWN = [
-  { id: 1, fund_name: "Equipment" },
-  { id: 2, fund_name: "Transportation" },
-  { id: 3, fund_name: "Supplies" },
-  { id: 4, fund_name: "Analysis and Laboratory Test" },
 ];
 
 const REMARKS_READ_ONLY_ROLE_IDS = new Set([4, 5, 6, 7]);
@@ -427,10 +420,8 @@ function ResearchApplicationReviewForm() {
   const history = useHistory();
 
   const {
-    control,
     handleSubmit,
     register,
-    watch,
     reset,
   } = useForm({
     defaultValues: {
@@ -443,11 +434,6 @@ function ResearchApplicationReviewForm() {
       submitted_by: name,
       submitted_date: new Date().toISOString().split("T")[0],
       researchers: Array.from({ length: 5 }, () => ({})),
-      breakdown: BUDGET_BREAKDOWN.map((item) => ({
-        checked: false,
-        fund_id: item.id,
-        amount: "",
-      })),
       documents: [],
     },
   });
@@ -535,17 +521,6 @@ function ResearchApplicationReviewForm() {
         };
       });
 
-      const breakdown = BUDGET_BREAKDOWN.map((item) => {
-        const existing = research.budget_breakdowns.find(
-          (budget) => budget.fund_id === item.id
-        );
-        return {
-          fund_id: item.id,
-          checked: !!existing,
-          amount: existing ? existing.amount : "",
-        };
-      });
-
       const researchDocuments = getResearchDocuments(research);
       const documents = DOCUMENT_TYPES.map((doc) => {
         const existing = researchDocuments.find(
@@ -573,7 +548,6 @@ function ResearchApplicationReviewForm() {
         submitted_by: formatDisplayName(research.submitted_by),
         submitted_date: research.submitted_date.split("T")[0],
         researchers,
-        breakdown,
         documents,
         endorsements,
         purpose_id: research.purpose_id,
@@ -581,14 +555,8 @@ function ResearchApplicationReviewForm() {
     }
   }, [research, approvalProgress, reset]);
 
-  const breakdownValues = useWatch({ control, name: "breakdown" }) || [];
-  const checkedValues = watch("breakdown");
-  const totalAmount = breakdownValues.reduce((acc, curr) => {
-    const isChecked = curr?.checked;
-    const amount =
-      parseFloat(String(curr?.amount || "").replace(/,/g, "")) || 0;
-    return isChecked ? acc + amount : acc;
-  }, 0);
+  const budgetItems = research?.budget_breakdowns || [];
+  const totalAmount = budgetItems.reduce((total, item) => total + (Number(item.amount) || 0), 0);
 
   const handleViewDocument = (doc) => {
     if (!doc || !doc.document_filepath) {
@@ -682,7 +650,7 @@ function ResearchApplicationReviewForm() {
               <span className="review-workflow__icon" aria-hidden="true">{workflow?.stage === "completed" ? <FiCheck /> : <FiFileText />}</span>
               <div>
                 <span className="review-workflow__eyebrow">Current review stage</span>
-                <h2 className="review-workflow__stage">{workflow ? ({ coordinator_review: "Research coordinator review", chair_review: "Department chairperson endorsement", dean_review: "College dean endorsement", staff_review: "CRD staff endorsement", revision_required: "Revision required", urb_assignment: "URB reviewer assignment", urb_review: "URB review in progress", director_completion: "Ready for completion", completed: "Research completed" })[workflow.stage] : workflowError ? "Review status unavailable" : "Loading review status…"}</h2>
+                <h2 className="review-workflow__stage">{workflow ? ({ coordinator_review: "Research coordinator review", chair_review: "Department chairperson endorsement", dean_review: "College dean endorsement", staff_review: "CRD staff endorsement", revision_required: "Revision required", urb_assignment: "URB reviewer assignment", urb_review: "URB review in progress", director_completion: "Ready for completion", completed: "Approved proposal" })[workflow.stage] : workflowError ? "Review status unavailable" : "Loading review status…"}</h2>
                 <p className="review-workflow__description">{workflow && ({ coordinator_review: "Waiting for the coordinator’s decision.", chair_review: "Waiting for the chairperson’s endorsement.", dean_review: "Waiting for the dean’s endorsement.", staff_review: "Waiting for CRD staff endorsement.", revision_required: workflow?.revision_type === "urb_minor" ? "Minor edits requested by URB. Resubmission returns directly to the assigned URB reviewers with the same version number." : "The researcher needs to update and resubmit this application.", urb_assignment: "CRD staff can now select the URB reviewers.", urb_review: "Every assigned URB member must approve before completion.", director_completion: "All URB approvals are in. The director can complete this research.", completed: "This application has finished the research review process." })[workflow.stage]}</p>
               </div>
             </div>
@@ -929,25 +897,15 @@ function ResearchApplicationReviewForm() {
                               <span>Maintenance / operational fund</span>
                               <span>Amount (PHP)</span>
                             </div>
-                            {BUDGET_BREAKDOWN.map((item, index) => (
-                              <div className="budget-breakdown__row" key={item.id}>
-                                <Form.Check
-                                  type="checkbox"
-                                  label={item.fund_name}
-                                  checked={
-                                    checkedValues?.[index]?.checked || false
-                                  }
-                                  disabled
-                                  readOnly
-                                />
-                                <Form.Control
-                                  type="text"
-                                  className="text-end"
-                                  value={checkedValues?.[index]?.amount || ""}
-                                  disabled
-                                />
+                            {budgetItems.map((item, index) => (
+                              <div className="budget-breakdown__row" key={item.id ?? index}>
+                                <span>{item.custom_name || item.fund_name || `Budget item ${index + 1}`}</span>
+                                <span className="text-end">
+                                  {item.amount == null ? "—" : Number(item.amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                                </span>
                               </div>
                             ))}
+                            {!budgetItems.length && <p className="budget-breakdown__add">No budget items listed.</p>}
                             <div className="budget-breakdown__total">
                               <strong>Overall total</strong>
                               <Form.Control

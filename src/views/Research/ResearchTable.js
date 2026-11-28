@@ -12,6 +12,8 @@ import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import { formatDisplayName } from "../../utils/formatName";
 
+const APPROVED_PROPOSAL_LABEL = "Approved proposal";
+
 function ResearchTable() {
   const [researches, setResearches] = useState([]);
   const [status, setStatus] = useState([]);
@@ -52,14 +54,13 @@ function ResearchTable() {
     fetchResearchById(id);
   };
 
-  const filteredResearches = researches
-    .filter((r) => {
-      if (activeTab === "All") return true;
+  const getStatusName = (item) => {
+    if (Number(item.status_id) === 2) return APPROVED_PROPOSAL_LABEL;
+    return status?.find((statusItem) => statusItem.id === item.status_id)?.status || "Unknown";
+  };
 
-      const statusObj = status?.find((s) => s.id === r.status_id);
-      if (!statusObj) return false;
-      return statusObj.status === activeTab;
-    })
+  const filteredResearches = researches
+    .filter((r) => activeTab === "All" || getStatusName(r) === activeTab)
     .filter((r) => {
       if (!searchTerm) return true;
       const term = searchTerm.toLowerCase();
@@ -81,9 +82,6 @@ function ResearchTable() {
   const totalItems = filteredResearches.length;
   const totalPages = Math.ceil(totalItems / pageSize);
   const displayedResearches = filteredResearches.slice((page - 1) * pageSize, page * pageSize);
-
-  const getStatusName = (item) =>
-    status?.find((statusItem) => statusItem.id === item.status_id)?.status || "Unknown";
 
   const getStatusTone = (statusID) => {
     if (statusID === 1) return "pending";
@@ -108,7 +106,7 @@ function ResearchTable() {
     { key: "All", label: "All" },
     { key: "For Approval", label: "For Approval" },
     { key: "On-going", label: "Ongoing" },
-    { key: "Completed", label: "Completed" },
+    { key: APPROVED_PROPOSAL_LABEL, label: APPROVED_PROPOSAL_LABEL },
   ];
 
   const getTabCount = (tabKey) => {
@@ -119,8 +117,7 @@ function ResearchTable() {
   const exportToCSV = () => {
     const headers = ["Research Title", "Lead Researcher Name", "Research Status"];
     const rows = filteredResearches.map((r) => {
-      const statusName = status?.find((s) => s.id === r.status_id)?.status || "Unknown";
-      return [r.title, formatDisplayName(r.submitted_by), statusName];
+      return [r.title, formatDisplayName(r.submitted_by), getStatusName(r)];
     });
 
     const csvContent =
@@ -139,8 +136,7 @@ function ResearchTable() {
     const doc = new jsPDF();
     const tableColumn = ["Research Title", "Lead Researcher Name", "Research Status"];
     const tableRows = filteredResearches.map((r) => {
-      const statusName = status?.find((s) => s.id === r.status_id)?.status || "Unknown";
-      return [r.title, formatDisplayName(r.submitted_by), statusName];
+      return [r.title, formatDisplayName(r.submitted_by), getStatusName(r)];
     });
 
     doc.autoTable({

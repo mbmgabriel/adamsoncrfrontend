@@ -600,6 +600,68 @@
     }
   }
 
+  &__letter-toggle {
+    align-items: center;
+    background: #f3f7fc;
+    border: 1px solid #c4d1e0;
+    border-radius: 6px;
+    color: #12357d;
+    display: flex;
+    font-size: 13px;
+    font-weight: 700;
+    gap: 8px;
+    justify-content: space-between;
+    min-height: 42px;
+    padding: 8px 12px;
+    width: 100%;
+
+    &[aria-expanded="false"] { margin-top: 8px; }
+    &[aria-expanded="true"] svg { transform: rotate(180deg); }
+    &:hover { background: #e7effa; }
+  }
+
+  &__letter-editor {
+    background: #f7fafe;
+    border: 1px solid #d8e2ef;
+    border-radius: 8px;
+    grid-column: 1 / -1;
+    padding: 18px;
+
+    .form-label {
+      color: #243b53;
+      display: block;
+      font-size: 14px;
+      font-weight: 750;
+      margin-bottom: 2px;
+    }
+
+    .form-text { color: #52677d; font-size: 12px; margin: 0; }
+    textarea {
+      background-color: #fff;
+      line-height: 1.6;
+      padding: 14px 16px;
+      resize: vertical;
+    }
+  }
+
+  &__letter-header {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    margin-bottom: 14px;
+
+    > span {
+      align-items: center;
+      background: #e6effa;
+      border-radius: 8px;
+      color: #12357d;
+      display: inline-flex;
+      flex: 0 0 38px;
+      height: 38px;
+      justify-content: center;
+    }
+  }
+
   &__file-status {
     align-items: flex-start;
     color: #006137;
@@ -687,6 +749,37 @@
     .form-check-label {
       color: #334e68;
       font-size: 13px;
+    }
+  }
+
+  &__custom-amount {
+    align-items: start;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    button {
+      align-items: center;
+      display: inline-flex;
+      justify-content: center;
+      min-height: 44px;
+      width: 44px;
+    }
+  }
+
+  &__row--custom { align-items: start; }
+
+  &__add {
+    border-top: 1px solid #e3e9ef;
+    margin: 0;
+    padding: 12px 16px;
+
+    .btn {
+      align-items: center;
+      display: inline-flex;
+      font-size: 13px;
+      font-weight: 650;
+      gap: 8px;
     }
   }
 
@@ -848,4 +941,10 @@
   border-radius: 5px;
   background: #eaf0f7;
   color: #425d7b;
+}
+
+@media (max-width: 520px) {
+  .budget-breakdown__row.budget-breakdown__row--custom {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

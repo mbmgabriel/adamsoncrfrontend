@@ -129,7 +129,7 @@ function ReviewTable() {
 
   const getReviewStatus = (item) => {
     const statusID = getReviewStatusID(item);
-    if (statusID === 2) return "Completed";
+    if (statusID === 2) return "Approved proposal";
     if (isUrbMember && statusID === 6) return "Approved";
     return (
       getUserEndorsement(item)?.StatusTable?.status ||

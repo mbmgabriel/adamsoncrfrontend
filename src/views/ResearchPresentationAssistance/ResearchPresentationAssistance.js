@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import OptionalAttachment from "../../components/OptionalAttachment/OptionalAttachment";
 import ApprovalAmount, { isValidApprovalAmount } from "../../components/ApprovalAmount/ApprovalAmount";
 import { printApprovedForm } from "../../utils/printApprovedForm";
 import MainContainer from "../../components/Layout/MainContainer";
@@ -7,6 +8,8 @@ import ApplicationHistory from "../../components/ApplicationHistory/ApplicationH
 import {
   FiArrowLeft,
   FiCheckCircle,
+  FiEye,
+  FiSend,
   FiXCircle,
 } from "react-icons/fi";
 import { useHistory, useLocation } from "react-router-dom";
@@ -14,6 +17,8 @@ import { toast } from "react-toastify";
 import RequestAssistanceFormsAPI from "../../api/RequestAssistanceFormsAPI";
 import ResearchApplicationAPI from "../../api/ResearchApplicationAPI";
 import { sortApplicationsNewestFirst } from "../../utils/sortApplications";
+
+const maxAttachmentSize = 20 * 1024 * 1024;
 
 const createEmptyForm = () => ({
   name_of_presenter: "",
@@ -149,10 +154,14 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
   const linkedApplication = new URLSearchParams(location.search).get('application_id');
   const openedLink = useRef(null);
   const sheetRef = useRef(null);
+  const attachmentInput = useRef({});
   const [printRequested, setPrintRequested] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
+  const [attachments, setAttachments] = useState({});
+  const [attachmentError, setAttachmentError] = useState("");
+  const [isViewing, setIsViewing] = useState(false);
   const [proofRequirements, setProofRequirements] = useState([]);
   const [applications, setApplications] = useState([]);
   const [statusTables, setStatusTables] = useState([]);
@@ -255,6 +264,7 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
     setShowForm(false);
     setSelectedApplication(null);
     setForm(createEmptyForm());
+    clearAttachment();
   };
 
   const isDecisionFinal = Boolean(selectedApplication) &&
@@ -330,6 +340,7 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
   const toggleProof = (id) => {
     if (selectedApplication) return;
     const numericId = Number(id);
+    clearAttachment(numericId);
     setForm((current) => ({
       ...current,
       proof_ids: current.proof_ids.includes(numericId)
@@ -338,9 +349,43 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
     }));
   };
 
+  const clearAttachment = (proofId) => {
+    setAttachments(current => {
+      const next = { ...current };
+      if (proofId === undefined) return {};
+      delete next[proofId];
+      return next;
+    });
+    setAttachmentError("");
+    if (attachmentInput.current[proofId]) attachmentInput.current[proofId].value = "";
+  };
+
+  const chooseAttachment = (event, proofId) => {
+    const file = event.target.files[0];
+    clearAttachment(proofId);
+    if (!file) return;
+    if (!/\.(pdf|png|jpe?g|docx?|xlsx?)$/i.test(file.name) || file.size > maxAttachmentSize) {
+      event.target.value = "";
+      setAttachmentError("Choose a PDF, image, Word, or Excel file up to 20 MB.");
+      return;
+    }
+    setAttachments(current => ({ ...current, [proofId]: file }));
+  };
+
+  const viewAttachment = async (proof) => {
+    setIsViewing(true);
+    try {
+      await api.viewAttachment(selectedApplication.id, proof.attachment_name, proof.proof_id);
+    } catch (error) {
+      toast.error(error.message || "The attachment could not be opened. Please try again.");
+    } finally {
+      setIsViewing(false);
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (selectedApplication || isSubmitting) return;
+    if (selectedApplication || isSubmitting || attachmentError) return;
 
     if (form.proof_ids.length === 0) {
       toast.error("Please select at least one proof requirement.");
@@ -364,7 +409,7 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
 
     setIsSubmitting(true);
     try {
-      const response = await api.createApplication(payload);
+      const response = await api.createApplication(payload, attachments);
       if (!response?.ok) {
         toast.error(
           getErrorMessage(response, "The presentation assistance request could not be created.")
@@ -447,8 +492,24 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
                         />
                         <span>{proof.name}</span>
                       </label>
+                      {form.proof_ids.includes(Number(proof.id)) && (
+                        <OptionalAttachment name={proof.name} file={attachments[proof.id]}
+                          savedFile={selectedApplication?.CAssistanceFormProofs?.find(entry => Number(entry.proof_id) === Number(proof.id))}
+                          readOnly={isReadOnly} disabled={isSubmitting || isViewing}
+                          onChange={file => chooseAttachment({ target: { files: file ? [file] : [], value: '' } }, proof.id)}
+                          onView={() => viewAttachment(selectedApplication.CAssistanceFormProofs.find(entry => Number(entry.proof_id) === Number(proof.id)))} />
+                      )}
                     </div>
                   ))}
+                  {attachmentError && <p role="alert">{attachmentError}</p>}
+                  {selectedApplication?.attachment_name && (
+                    <div className="assistance-request__attachment">
+                      <p><strong>Supporting attachment</strong><br />{selectedApplication.attachment_name}</p>
+                      <button type="button" disabled={isViewing} onClick={() => viewAttachment(selectedApplication)}>
+                        <FiEye aria-hidden="true" /> {isViewing ? "Opening…" : "View attachment"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -483,8 +544,9 @@ function ResearchPresentationAssistance({ reviewMode = false }) {
               </div>
             ) : !isReadOnly ? (
               <div className="assistance-request__actions">
-                <button disabled={isSubmitting} type="submit">
-                  {isSubmitting ? "Creating…" : "Create Request"}
+                <button disabled={isSubmitting || Boolean(attachmentError)} aria-busy={isSubmitting} type="submit">
+                  {isSubmitting ? <span className="assistance-request__submit-spinner" aria-hidden="true" /> : <FiSend aria-hidden="true" />}
+                  {isSubmitting ? "Creating request…" : "Create Request"}
                 </button>
               </div>
             ) : null}

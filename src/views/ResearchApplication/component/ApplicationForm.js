@@ -6,7 +6,9 @@ import {
   FiArrowRight,
   FiAlertCircle,
   FiCheck,
+  FiChevronDown,
   FiFileText,
+  FiEdit3,
   FiPlus,
   FiSave,
   FiSend,
@@ -26,10 +28,13 @@ import { toast } from "react-toastify";
 import { formatDisplayName } from "../../../utils/formatName";
 import { BASE_URL } from "../../../constants/url";
 import { getLatestDocument, getDocumentUrl, getDocumentName } from "../../../utils/researchRevision";
+import { createLetterOfIntentFile } from "../../../utils/letterOfIntent";
 import "./research-application.scss";
 
+const LETTER_OF_INTENT = "Letter of Intent";
+
 const UPLOADABLE_DOCUMENTS = new Set([
-  "Letter of Intent",
+  LETTER_OF_INTENT,
   "Research Proposal",
   "Researcher/s Curriculum Vitae (CV)",
   "Gantt Chart",
@@ -65,6 +70,7 @@ const createDefaultValues = () => ({
   researchers: [{}],
   endorsements: [],
   breakdown: [],
+  customBudget: [],
 });
 
 function SectionHeader({ number, title, description, icon }) {
@@ -350,6 +356,10 @@ function BudgetBreakdown({
   register,
   setValue,
   totalAmount,
+  customItems,
+  addCustomItem,
+  removeCustomItem,
+  customErrors,
 }) {
   const formatCurrencyInput = (value) => {
     const sanitizedValue = value.replace(/,/g, "").replace(/[^0-9.]/g, "");
@@ -364,7 +374,7 @@ function BudgetBreakdown({
     return `${groupedInteger}.${decimalParts.join("").slice(0, 2)}`;
   };
 
-  const formatAmount = (event, index) => {
+  const formatAmount = (event, name) => {
     const numericValue = event.target.value.replace(/,/g, "");
     if (numericValue === "" || Number.isNaN(Number(numericValue))) return;
 
@@ -373,7 +383,13 @@ function BudgetBreakdown({
       maximumFractionDigits: 2,
     });
     event.target.value = formattedValue;
-    setValue(`breakdown.${index}.amount`, formattedValue);
+    setValue(name, formattedValue);
+  };
+
+  const updateAmount = (event, name) => {
+    const formattedValue = formatCurrencyInput(event.target.value);
+    event.target.value = formattedValue;
+    setValue(name, formattedValue, { shouldDirty: true });
   };
 
   return (
@@ -403,17 +419,63 @@ function BudgetBreakdown({
             placeholder="0.00"
             disabled={!checkedValues?.[index]?.checked}
             {...register(`breakdown.${index}.amount`)}
-            onInput={(event) => {
-              const formattedValue = formatCurrencyInput(event.target.value);
-              event.target.value = formattedValue;
-              setValue(`breakdown.${index}.amount`, formattedValue, {
-                shouldDirty: true,
-              });
-            }}
-            onBlur={(event) => formatAmount(event, index)}
+            onInput={event => updateAmount(event, `breakdown.${index}.amount`)}
+            onBlur={event => formatAmount(event, `breakdown.${index}.amount`)}
           />
         </div>
       ))}
+
+      {customItems.map((item, index) => {
+        const name = `customBudget.${index}`;
+        const fieldErrors = customErrors?.[index];
+        return (
+          <div className="budget-breakdown__row budget-breakdown__row--custom" key={item.id}>
+            <div>
+              <Form.Control
+                aria-label={`Budget item ${index + 1} name`}
+                placeholder="Expense name"
+                maxLength={150}
+                required
+                isInvalid={Boolean(fieldErrors?.custom_name)}
+                {...register(`${name}.custom_name`, {
+                  validate: value => Boolean(value?.trim()) || "Enter an expense name.",
+                })}
+              />
+              {fieldErrors?.custom_name && <Form.Control.Feedback type="invalid">{fieldErrors.custom_name.message}</Form.Control.Feedback>}
+            </div>
+            <div className="budget-breakdown__custom-amount">
+              <div>
+                <Form.Control
+                  aria-label={`Budget item ${index + 1} amount (PHP)`}
+                  className="text-end"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  required
+                  isInvalid={Boolean(fieldErrors?.amount)}
+                  {...register(`${name}.amount`, {
+                    validate: value => {
+                      const amount = Number(String(value || "").replace(/,/g, ""));
+                      return (amount >= 0.01 && amount <= 99999999.99) || "Enter an amount from ₱0.01 to ₱99,999,999.99.";
+                    },
+                  })}
+                  onInput={event => updateAmount(event, `${name}.amount`)}
+                  onBlur={event => formatAmount(event, `${name}.amount`)}
+                />
+                {fieldErrors?.amount && <Form.Control.Feedback type="invalid">{fieldErrors.amount.message}</Form.Control.Feedback>}
+              </div>
+              <Button type="button" variant="outline-danger" aria-label={`Remove budget item ${index + 1}`} onClick={() => removeCustomItem(index)}>
+                <FiTrash2 aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        );
+      })}
+      <div className="budget-breakdown__add">
+        <Button type="button" variant="outline-primary" onClick={() => addCustomItem({ custom_name: "", amount: "" })}>
+          <FiPlus aria-hidden="true" />
+          Add budget item
+        </Button>
+      </div>
 
       <div className="budget-breakdown__total">
         <strong>Overall total</strong>
@@ -493,6 +555,7 @@ function ApplicationForm() {
   const [categories, setCategories] = useState([]);
   const [representative, setRepresentative] = useState([]);
   const [documentTypes, setDocumentTypes] = useState([]);
+  const [writeLetter, setWriteLetter] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
   const [departmentsError, setDepartmentsError] = useState("");
@@ -510,6 +573,7 @@ function ApplicationForm() {
     getValues,
     watch,
     reset,
+    clearErrors,
     trigger,
     formState: { errors },
   } = useForm({
@@ -520,6 +584,12 @@ function ApplicationForm() {
     control,
     name: "researchers",
   });
+
+  const { fields: customBudgetItems, append: addCustomBudgetItem, remove: removeCustomBudgetItem } = useFieldArray({
+    control,
+    name: "customBudget",
+  });
+  const customBudgetValues = useWatch({ control, name: "customBudget" }) || [];
 
   const breakdownValues =
     useWatch({
@@ -534,11 +604,8 @@ function ApplicationForm() {
   const checkedValues = watch("breakdown");
   const purposeId = useWatch({ control, name: "purpose_id" });
 
-  const totalAmount = breakdownValues.reduce((acc, curr) => {
-    const isChecked = curr?.checked;
-    const amount = parseFloat(String(curr?.amount || "").replace(/,/g, "")) || 0;
-    return isChecked ? acc + amount : acc;
-  }, 0);
+  const totalAmount = [...breakdownValues.filter(item => item?.checked), ...customBudgetValues]
+    .reduce((total, item) => total + (Number(String(item?.amount || "").replace(/,/g, "")) || 0), 0);
 
   useEffect(() => {
     const fetchDepartments = async () => {
@@ -717,6 +784,10 @@ function ApplicationForm() {
                 savedAffiliation: { college: investigator.college, dept: investigator.dept },
               }))
             : [{}],
+          customBudget: (research.BudgetBreakdowns || []).filter(item => item.custom_name).map(item => ({
+            custom_name: item.custom_name,
+            amount: String(item.amount),
+          })),
           breakdown: budgetBreakdown.map((fund) => {
             const entry = research.BudgetBreakdowns?.find((item) => Number(item.fund_id) === Number(fund.id));
             return { checked: Boolean(entry), fund_id: fund.id, amount: entry ? String(entry.amount) : "" };
@@ -736,6 +807,19 @@ function ApplicationForm() {
     setLoading(true);
 
     try {
+      let typedLetter;
+      if (writeLetter) {
+        try {
+          typedLetter = await createLetterOfIntentFile(data.letterOfIntent);
+        } catch (error) {
+          console.error(error);
+          setSubmissionError("The typed Letter of Intent could not be prepared. Try again or upload it as a file.");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+      }
+
+      const letterDocumentId = documentTypes.find(doc => doc.document_name === LETTER_OF_INTENT)?.id;
       const api = new ResearchApplicationAPI();
       const saveResearch = revisionId ? (data) => api.resubmitResearch(revisionId, data) : (data) => api.createFullResearch(data);
       const researchResponse = await saveResearch({
@@ -760,12 +844,16 @@ function ApplicationForm() {
               dept: r.dept,
             })),
 
-          budget_breakdowns: data.breakdown
-            .filter((b) => b.checked)
-            .map((b) => ({
-              fund_id: parseInt(b.fund_id),
-              amount: parseFloat(String(b.amount).replace(/,/g, "")),
+          budget_breakdowns: [
+            ...data.breakdown.filter(item => item.checked).map(item => ({
+              fund_id: Number(item.fund_id),
+              amount: parseFloat(String(item.amount).replace(/,/g, "")),
             })),
+            ...data.customBudget.map(item => ({
+              custom_name: item.custom_name.trim(),
+              amount: Number(String(item.amount).replace(/,/g, "")),
+            })),
+          ],
         });
 
       if (!researchResponse.ok) {
@@ -778,13 +866,13 @@ function ApplicationForm() {
       let failedDocumentUploads = 0;
 
       for (const document of data.documents || []) {
-        if (!document || !document.file || !document.document_title_id)
-          continue;
+        if (!document?.document_title_id) continue;
 
-        const file = document.file[0];
+        const isLetter = String(document.document_title_id) === String(letterDocumentId);
+        const file = isLetter && typedLetter ? typedLetter : document.file?.[0];
         if (!(file instanceof File)) continue;
 
-        const response = await new ResearchApplicationAPI().createDocument({
+        const response = await api.createDocument({
           research_id: researchId,
           document_title_id: document.document_title_id,
           file,
@@ -1186,7 +1274,7 @@ function ApplicationForm() {
               <FormCard className="research-application__card">
                 <SectionHeader
                   title="Supporting Requirements"
-                  description="Upload the requested files in PDF, Word, or Excel format."
+                  description="Upload supporting files in PDF, Word, or Excel format, or write your Letter of Intent here."
                   icon={<FiFileText />}
                 />
                 <div className="research-application__documents">
@@ -1194,6 +1282,9 @@ function ApplicationForm() {
                     const selectedFile = documentValues[index]?.file?.[0];
                     const existingDocument = getLatestDocument(revisionDocuments, doc.id);
                     const documentError = errors.documents?.[index]?.file;
+                    const isLetter = doc.document_name === LETTER_OF_INTENT;
+                    const writing = isLetter && writeLetter;
+                    const letterEditorId = `letter-editor-${doc.id}`;
                     const isUploadable = UPLOADABLE_DOCUMENTS.has(
                       doc.document_name
                     );
@@ -1212,7 +1303,7 @@ function ApplicationForm() {
                             <FiFileText aria-hidden="true" />
                             <div className="revision-document__details">
                               <strong>{getDocumentName(existingDocument.document_filepath)}</strong>
-                              <span>{selectedFile ? "Will be replaced by your selected file." : "Current file is retained unless you replace it."}</span>
+                              <span>{writing ? "Your typed letter will replace this file." : selectedFile ? "Will be replaced by your selected file." : "Current file is retained unless you replace it."}</span>
                             </div>
                             <a href={getDocumentUrl(existingDocument.document_filepath, BASE_URL)} target="_blank" rel="noopener noreferrer">View current file</a>
                           </div>}
@@ -1226,52 +1317,102 @@ function ApplicationForm() {
                                 : ""
                             } ${documentError ? "document-requirement__upload--invalid" : ""}`}
                           >
-                            <label htmlFor={`document-${doc.id}`}>
-                              {selectedFile ? <FiCheck /> : <FiUploadCloud />}
-                              <span>
-                                {selectedFile ? "Change selected file" : existingDocument ? "Replace file (optional)" : "Choose file"}
-                              </span>
-                            </label>
-                            <Form.Control
-                              id={`document-${doc.id}`}
-                              type="file"
-                              accept=".pdf,.doc,.docx,.xls,.xlsx"
-                              isInvalid={Boolean(documentError)}
-                              aria-invalid={Boolean(documentError)}
-                              {...register(`documents.${index}.file`, {
-                                validate: (files) =>
-                                  files?.length > 0 ||
-                                  Boolean(getLatestDocument(revisionDocuments, doc.id)) ||
-                                  `Upload the ${doc.document_name}.`,
-                              })}
-                            />
+                            <div hidden={writing}>
+                              <label htmlFor={`document-${doc.id}`}>
+                                {selectedFile ? <FiCheck /> : <FiUploadCloud />}
+                                <span>
+                                  {selectedFile ? "Change selected file" : existingDocument ? "Replace file (optional)" : "Choose file"}
+                                </span>
+                              </label>
+                              <Form.Control
+                                id={`document-${doc.id}`}
+                                type="file"
+                                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                                isInvalid={Boolean(documentError)}
+                                aria-invalid={Boolean(documentError)}
+                                {...register(`documents.${index}.file`, {
+                                  validate: (files) =>
+                                    writing ||
+                                    files?.length > 0 ||
+                                    Boolean(getLatestDocument(revisionDocuments, doc.id)) ||
+                                    `Upload the ${doc.document_name}.`,
+                                })}
+                              />
+                              {selectedFile && (
+                                <div
+                                  className="document-requirement__file-status"
+                                  role="status"
+                                  title={selectedFile.name}
+                                >
+                                  <FiCheck aria-hidden="true" />
+                                  <span>
+                                    <strong>File selected</strong>
+                                    <small>{selectedFile.name}</small>
+                                  </span>
+                                </div>
+                              )}
+                              {documentError && (
+                                <div className="document-requirement__file-error">
+                                  <FiAlertCircle aria-hidden="true" />
+                                  <span>{documentError.message}</span>
+                                </div>
+                              )}
+                            </div>
                             <input
                               type="hidden"
                               defaultValue={doc.id}
-                              {...register(
-                                `documents.${index}.document_title_id`
-                              )}
+                              {...register(`documents.${index}.document_title_id`)}
                             />
-                            {selectedFile && (
-                              <div
-                                className="document-requirement__file-status"
-                                role="status"
-                                title={selectedFile.name}
+                            {isLetter && (
+                              <button
+                                className="document-requirement__letter-toggle"
+                                type="button"
+                                aria-expanded={writing}
+                                aria-controls={letterEditorId}
+                                onClick={() => {
+                                  setWriteLetter(value => !value);
+                                  clearErrors([`documents.${index}.file`, "letterOfIntent"]);
+                                }}
                               >
-                                <FiCheck aria-hidden="true" />
-                                <span>
-                                  <strong>File selected</strong>
-                                  <small>{selectedFile.name}</small>
-                                </span>
-                              </div>
-                            )}
-                            {documentError && (
-                              <div className="document-requirement__file-error">
-                                <FiAlertCircle aria-hidden="true" />
-                                <span>{documentError.message}</span>
-                              </div>
+                                {writing ? "Upload a file instead" : "Write letter"}
+                                <FiChevronDown aria-hidden="true" />
+                              </button>
                             )}
                           </div>
+                        )}
+
+                        {isLetter && (
+                          <Form.Group
+                            className="document-requirement__letter-editor"
+                            id={letterEditorId}
+                            controlId={`letter-text-${doc.id}`}
+                            hidden={!writing}
+                          >
+                            <div className="document-requirement__letter-header">
+                              <span aria-hidden="true"><FiEdit3 /></span>
+                              <div>
+                                <Form.Label>Letter of Intent text</Form.Label>
+                                <Form.Text id={`${letterEditorId}-help`}>Your letter will be submitted as a PDF.</Form.Text>
+                              </div>
+                            </div>
+                            <Form.Control
+                              as="textarea"
+                              rows={8}
+                              placeholder="Dear CRD Executive Director,"
+                              aria-required={writing}
+                              aria-invalid={Boolean(errors.letterOfIntent)}
+                              aria-describedby={errors.letterOfIntent ? `${letterEditorId}-error` : `${letterEditorId}-help`}
+                              isInvalid={Boolean(errors.letterOfIntent)}
+                              {...register("letterOfIntent", {
+                                validate: value => !writing || Boolean(value?.trim()) || "Enter your Letter of Intent.",
+                              })}
+                            />
+                            {errors.letterOfIntent && (
+                              <Form.Control.Feedback type="invalid" id={`${letterEditorId}-error`}>
+                                {errors.letterOfIntent.message}
+                              </Form.Control.Feedback>
+                            )}
+                          </Form.Group>
                         )}
 
                         {doc.id === 7 && (
@@ -1281,6 +1422,10 @@ function ApplicationForm() {
                             register={register}
                             setValue={setValue}
                             totalAmount={totalAmount}
+                            customItems={customBudgetItems}
+                            addCustomItem={addCustomBudgetItem}
+                            removeCustomItem={removeCustomBudgetItem}
+                            customErrors={errors.customBudget}
                           />
                         )}
                       </section>

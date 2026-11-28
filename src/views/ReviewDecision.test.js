@@ -159,3 +159,28 @@ describe.each([
   });
 
 });
+
+test('selects multiple incentive categories and clears an unchecked item’s file', async () => {
+  const originalMock = mockSendRequest.getMockImplementation();
+  mockSendRequest.mockImplementation(async options => {
+    if (options.path === '/api/v1/s-incentive-types/all') return { ok: true, data: { SIncentiveTypes: [{ id: 1, name: 'Publication' }, { id: 2, name: 'Citation' }] } };
+    if (options.path === '/api/v1/incentive-forms/user') return { ok: true, data: [] };
+    return originalMock(options);
+  });
+  await act(async () => root.render(<ResearchIncentiveRequest />));
+  act(() => container.querySelector('.application-history__create-button').click());
+  const checkboxes = container.querySelectorAll('[aria-label="Incentive type and category"] input[type="checkbox"]');
+  act(() => checkboxes[0].click());
+  act(() => checkboxes[1].click());
+  expect([...checkboxes].every(input => input.checked)).toBe(true);
+  expect(container.querySelectorAll('input[type="file"]')).toHaveLength(2);
+  const input = container.querySelector('input[aria-label="Attachment for Publication"]');
+  Object.defineProperty(input, 'files', { configurable: true, value: [new File(['%PDF-1.4'], 'proof.pdf', { type: 'application/pdf' })] });
+  act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+  expect(container.textContent).toContain('proof.pdf');
+  act(() => checkboxes[0].click());
+  expect(container.textContent).not.toContain('proof.pdf');
+  expect(checkboxes[1].checked).toBe(true);
+  act(() => checkboxes[0].click());
+  expect(container.textContent).not.toContain('proof.pdf');
+});

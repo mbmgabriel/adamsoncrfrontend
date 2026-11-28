@@ -31,8 +31,23 @@ test('researcher saves the form with its server revision', async () => {
   await render();
   await act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(api.saveClearance).toHaveBeenCalledWith('1', { ...form, revision: 1 });
-  expect(container.textContent).toContain('Clearance details saved.');
+  expect(container.querySelector('.clearance-save-actions [role=status]').textContent).toContain('Clearance details saved.');
 });
+test('the save action shows progress and presents a failure next to the button', async () => {
+  let resolveSave;
+  api.saveClearance.mockImplementationOnce(() => new Promise(resolve => { resolveSave = resolve; }));
+  await render();
+  await act(async () => button('Save clearance details').click());
+  const saving = button('Saving…');
+  expect(saving.disabled).toBe(true);
+  expect(saving.getAttribute('aria-busy')).toBe('true');
+  expect(container.querySelector('.monitoring-submit-spinner')).not.toBeNull();
+
+  await act(async () => resolveSave({ ok: false, data: { message: 'This form changed. Reload before saving.' } }));
+  expect(button('Save clearance details').disabled).toBe(false);
+  expect(container.querySelector('.clearance-save-actions [role=alert]').textContent).toContain('Reload before saving.');
+});
+
 test.each([1, 6, 7])('role %s can view and print but cannot edit researcher details', async role => {
   await render(role); expect(container.querySelector('fieldset').disabled).toBe(true); expect(button('Save clearance')).toBeUndefined();
   await act(async () => button('Print form').click());

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import OptionalAttachment from "../../components/OptionalAttachment/OptionalAttachment";
 import ApprovalAmount, { isValidApprovalAmount } from "../../components/ApprovalAmount/ApprovalAmount";
 import { printApprovedForm } from "../../utils/printApprovedForm";
 import MainContainer from "../../components/Layout/MainContainer";
@@ -7,6 +8,7 @@ import ApplicationHistory from "../../components/ApplicationHistory/ApplicationH
 import {
   FiArrowLeft,
   FiCheckCircle,
+  FiSend,
   FiXCircle,
 } from "react-icons/fi";
 import { useHistory, useLocation } from "react-router-dom";
@@ -30,7 +32,7 @@ const createEmptyForm = () => ({
   name_of_authors: "",
   email_address: "",
   contact_number: "",
-  incentive_type_id: "",
+  incentive_type_ids: [],
   submission_date: getToday(),
   publisher_info: "",
   title_of_work: "",
@@ -114,7 +116,7 @@ const formatDisplayDate = (value) => {
 const applicationToForm = (application, attachmentOptions) => ({
   ...createEmptyForm(),
   ...application,
-  incentive_type_id: application.incentive_type_id ?? "",
+  incentive_type_ids: application.incentive_type_ids ?? (application.incentive_type_id ? [Number(application.incentive_type_id)] : []),
   peer_review_proof_id: application.peer_review_proof_id ?? "",
   citation_no: application.citation_no ?? "",
   submission_date: normalizeDate(application.submission_date),
@@ -165,11 +167,12 @@ function StaticField({
   );
 }
 
-function CheckboxList({ items, label, multiple = false, onChange, readOnly, selected }) {
+function CheckboxList({ items, label, multiple = false, onChange, readOnly, selected, renderAttachment }) {
   return (
     <div className="publication-incentive__checkbox-list" aria-label={label}>
       {items.map((item) => (
-        <label key={item.id}>
+        <div key={item.id}>
+        <label>
           <input
             checked={multiple ? selected.includes(Number(item.id)) : Number(selected) === Number(item.id)}
             disabled={readOnly}
@@ -178,6 +181,8 @@ function CheckboxList({ items, label, multiple = false, onChange, readOnly, sele
           />
           <span>{item.name}</span>
         </label>
+        {(multiple ? selected.includes(Number(item.id)) : Number(selected) === Number(item.id)) && renderAttachment?.(item)}
+        </div>
       ))}
     </div>
   );
@@ -193,6 +198,8 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
   const [showForm, setShowForm] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [form, setForm] = useState(createEmptyForm);
+  const [files, setFiles] = useState({});
+  const [isViewing, setIsViewing] = useState(false);
   const [incentiveTypes, setIncentiveTypes] = useState([]);
   const [attachments, setAttachments] = useState([]);
   const [peerReviewProofs, setPeerReviewProofs] = useState([]);
@@ -297,6 +304,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
       query.delete('application_id');
       history.replace({ pathname: location.pathname, search: query.toString() });
     }
+    setFiles({});
     setShowForm(false);
     setSelectedApplication(null);
     setForm(createEmptyForm());
@@ -372,7 +380,37 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
     setForm((current) => ({ ...current, [name]: value }));
   };
 
+  const removeFiles = prefix => setFiles(current => Object.fromEntries(Object.entries(current).filter(([key]) => prefix === 'peer_' ? !key.startsWith(prefix) : key !== prefix)));
+  const renderAttachment = group => item => {
+    const key = `${group}_${item.id}`;
+    const savedFile = selectedApplication?.IncentiveFiles?.find(file => file.item_key === key);
+    return <OptionalAttachment name={item.name} file={files[key]} savedFile={savedFile} readOnly={isReadOnly}
+      disabled={isSubmitting || isViewing}
+      onChange={file => {
+        removeFiles(key);
+        if (!file) return;
+        if (!/\.(pdf|png|jpe?g|docx?|xlsx?)$/i.test(file.name) || file.size > 20 * 1024 * 1024) {
+          toast.error('Choose a PDF, image, Word, or Excel file up to 20 MB.');
+          return;
+        }
+        setFiles(current => ({ ...current, [key]: file }));
+      }}
+      onView={async () => {
+        setIsViewing(true);
+        try { await api.viewAttachment(selectedApplication.id, savedFile); }
+        catch (error) { toast.error(error.message || 'The attachment could not be opened. Please try again.'); }
+        finally { setIsViewing(false); }
+      }} />;
+  };
+
+  const toggleType = id => {
+    removeFiles(`type_${id}`);
+    setForm(current => ({ ...current, incentive_type_ids: current.incentive_type_ids.includes(Number(id))
+      ? current.incentive_type_ids.filter(value => value !== Number(id)) : [...current.incentive_type_ids, Number(id)] }));
+  };
+
   const selectSingle = (field, id) => {
+    removeFiles('peer_');
     if (selectedApplication) return;
     setForm((current) => ({
       ...current,
@@ -383,6 +421,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
   const toggleAttachment = (id) => {
     if (selectedApplication) return;
     const numericId = Number(id);
+    removeFiles(`info_${id}`);
     setForm((current) => ({
       ...current,
       attachment_info_ids: current.attachment_info_ids.includes(numericId)
@@ -395,7 +434,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
     event.preventDefault();
     if (selectedApplication || isSubmitting) return;
 
-    if (!form.incentive_type_id) {
+    if (!form.incentive_type_ids.length) {
       toast.error("Please select an incentive type.");
       return;
     }
@@ -404,7 +443,8 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
       name_of_authors: form.name_of_authors.trim(),
       email_address: form.email_address.trim(),
       contact_number: form.contact_number.trim(),
-      incentive_type_id: Number(form.incentive_type_id),
+      incentive_type_id: form.incentive_type_ids[0],
+      incentive_type_ids: form.incentive_type_ids,
       submission_date: form.submission_date,
       publisher_info: form.publisher_info.trim(),
       title_of_work: form.title_of_work.trim(),
@@ -423,7 +463,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
 
     setIsSubmitting(true);
     try {
-      const response = await api.createApplication(payload);
+      const response = await api.createApplication(payload, files);
       if (!response?.ok) {
         toast.error(getErrorMessage(response, "The incentive application could not be created."));
         return;
@@ -480,7 +520,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
 
               <div className="publication-incentive__row publication-incentive__row--incentive" role="row">
                 <label>Incentive Type and Category<br />(Please mark appropriate):</label>
-                <div role="cell"><CheckboxList items={incentiveTypes} label="Incentive type and category" onChange={(id) => selectSingle("incentive_type_id", id)} readOnly={isReadOnly} selected={form.incentive_type_id} /></div>
+                <div role="cell"><CheckboxList items={incentiveTypes} label="Incentive type and category" multiple onChange={toggleType} readOnly={isReadOnly} selected={form.incentive_type_ids} renderAttachment={renderAttachment("type")} /></div>
               </div>
 
               <StaticField form={form} label="Date of Submission" name="submission_date" onChange={handleFieldChange} readOnly={isReadOnly} required type="date" />
@@ -493,7 +533,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
 
               <div className="publication-incentive__row publication-incentive__row--attachments" role="row">
                 <label>Attachments (Attach all that apply):</label>
-                <div role="cell"><CheckboxList items={attachments} label="Attachments" multiple onChange={toggleAttachment} readOnly={isReadOnly} selected={form.attachment_info_ids} /></div>
+                <div role="cell"><CheckboxList items={attachments} label="Attachments" multiple onChange={toggleAttachment} readOnly={isReadOnly} selected={form.attachment_info_ids} renderAttachment={renderAttachment("info")} /></div>
               </div>
 
               <div className="publication-incentive__row publication-incentive__row--peer-review" role="row">
@@ -501,7 +541,7 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
                   <strong>Proof of Peer-Review</strong>
                   <p>Proof of Peer Review<br />(Required for Publication Incentive; Optional for Citation/H-index Incentive)</p>
                 </div>
-                <div role="cell"><CheckboxList items={peerReviewProofs} label="Proof of peer review" onChange={(id) => selectSingle("peer_review_proof_id", id)} readOnly={isReadOnly} selected={form.peer_review_proof_id} /></div>
+                <div role="cell"><CheckboxList items={peerReviewProofs} label="Proof of peer review" onChange={(id) => selectSingle("peer_review_proof_id", id)} readOnly={isReadOnly} selected={form.peer_review_proof_id} renderAttachment={renderAttachment("peer")} /></div>
               </div>
             </div>
 
@@ -535,8 +575,9 @@ function ResearchIncentiveRequest({ reviewMode = false }) {
               </div>
             ) : !isReadOnly ? (
               <div className="publication-incentive__actions">
-                <button disabled={isSubmitting} type="submit">
-                  {isSubmitting ? "Creating…" : "Create Application"}
+                <button disabled={isSubmitting} aria-busy={isSubmitting} type="submit">
+                  {isSubmitting ? <span className="assistance-request__submit-spinner" aria-hidden="true" /> : <FiSend aria-hidden="true" />}
+                  {isSubmitting ? "Creating application…" : "Create Application"}
                 </button>
               </div>
             ) : null}
