@@ -70,7 +70,7 @@ export function NotificationProvider({ children }) {
     if (key !== sessionKey()) return;
     const path = item.target_path;
     // Notifications only navigate to this app's known application screens.
-    if (path && /^\/(review-form\/\d+|project-monitoring\/\d+(?:\/clearance)?|research-presentation-assistance(?:-review)?\?application_id=\d+|research-incentive-(?:request|review)\?application_id=\d+)$/.test(path)) history.push(path);
+    if (path && /^\/(review-form\/\d+|project-monitoring\/\d+(?:\/clearance|#final-approval)?|research-presentation-assistance(?:-review)?\?application_id=\d+|research-incentive-(?:request|review)\?application_id=\d+)$/.test(path)) history.push(path);
   }, [history, markRead]);
   return <NotificationContext.Provider value={{ accountId: localStorage.getItem('token') ? localStorage.getItem('id') : null, ...(session.current === sessionKey() && localStorage.getItem('token') ? snapshot : { items: [], unreadCount: 0, loading: false, error: '' }), refresh, markRead, markAllRead, openNotification }}>{children}</NotificationContext.Provider>;
 }

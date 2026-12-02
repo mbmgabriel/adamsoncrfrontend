@@ -258,3 +258,218 @@
 @media (prefers-reduced-motion: reduce) {
   .monitoring-pdf-modal .monitoring-pdf-action { transition: none; }
 }
+
+.monitoring-page {
+  .monitoring-final-approval {
+    scroll-margin-top: 24px;
+
+    &.is-approved {
+      border-color: #c7e1d3;
+      background: #f5fbf7;
+
+      .monitoring-final-approval__icon {
+        background: #e0f2e8;
+        color: #196044;
+      }
+    }
+
+    &__record {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 26px;
+      margin: 10px 0 0;
+
+      dt { color: #526b61; font-size: 12px; }
+      dd { margin: 2px 0 0; color: #174e3a; font-size: 14px; font-weight: 650; }
+    }
+
+    &__overview {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    &__icon {
+      display: grid;
+      place-items: center;
+      flex: 0 0 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: #edf4fb;
+      color: #23598b;
+      font-size: 20px;
+    }
+
+    &__copy {
+      flex: 1 1 260px;
+      min-width: 0;
+
+      p { margin: 6px 0 0; }
+      h2 { margin: 0; }
+    }
+
+    form {
+      display: flex;
+      align-items: end;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #dbe5f0;
+    }
+
+    label {
+      flex: 1 1 220px;
+      margin: 0;
+    }
+  }
+
+  button.monitoring-approve-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 7px 14px 7px 8px;
+    border: 1px solid #196044;
+    border-radius: 9px;
+    background: #196044;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: start;
+
+    &:hover:enabled { background: #124c36; }
+    &:active:enabled { background: #0d3e2b; }
+    &:focus-visible { outline-color: #2b805c; }
+  }
+
+  .monitoring-approve-button__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: #ffffff26;
+  }
+
+  .monitoring-approval-filter {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 16px;
+    padding: 4px;
+    border: 1px solid #d2deeb;
+    border-radius: 10px;
+    background: #edf2f8;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      border-color: transparent;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 650;
+
+      &:hover { background: #e0eaf6; }
+      &[aria-pressed="true"] {
+        background: #173d6b;
+        color: #fff;
+      }
+    }
+
+    .monitoring-approval-count {
+      min-width: 22px;
+      padding: 1px 6px;
+      border-radius: 12px;
+      background: #fff0d6;
+      color: #754905;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.modal-body.monitoring-requirement-body {
+  margin: 0;
+  padding: 20px clamp(16px, 4vw, 26px);
+  border-radius: 0;
+  background: #fff;
+
+  > .monitoring-muted {
+    margin: 8px 0 0;
+  }
+
+  form button[type="submit"] {
+    margin-top: 16px;
+  }
+}
+
+.monitoring-requirement-modal {
+  .modal-content {
+    border: 1px solid #dbe5f0;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .modal-header {
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px clamp(16px, 4vw, 26px);
+    background: #f3f7fc;
+    color: #173d6b;
+  }
+
+  .modal-title {
+    font-size: clamp(17px, 2.5vw, 21px);
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .btn-close { flex-shrink: 0; margin: 0; }
+
+  &__heading { min-width: 0; }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+    color: #506a89;
+    font-size: 12px;
+  }
+
+  .monitoring-files {
+    margin: 0 0 20px;
+    padding: 13px 15px;
+    border: 1px solid #dbe5f0;
+    border-radius: 9px;
+    background: #f7f9fc;
+
+    p:last-child { margin-bottom: 0; }
+  }
+
+  .monitoring-template + .monitoring-files { margin-top: 14px; }
+
+  .monitoring-requirement-body form h3 { margin: 0; }
+
+  .monitoring-requirement-body button.monitoring-submit {
+    width: auto;
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  .monitoring-requirement-body form[aria-labelledby="monitoring-checklist-review-title"] button.monitoring-submit {
+    display: flex;
+    margin-inline-start: auto;
+  }
+
+  @media (max-width: 520px) {
+    .monitoring-requirement-body button.monitoring-submit { width: 100%; }
+  }
+}

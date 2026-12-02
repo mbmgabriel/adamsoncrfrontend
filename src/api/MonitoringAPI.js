@@ -4,6 +4,8 @@ import { API_REQUEST_BASE_URL } from '../constants/url';
 export default class MonitoringAPI extends Base {
   list = () => this.sendRequest({ path: '/api/v1/monitoring' });
   detail = id => this.sendRequest({ path: `/api/v1/monitoring/${id}` });
+  approve = id => this.sendRequest({ path: `/api/v1/monitoring/${id}/approve`, method: 'POST' });
+  assignDirector = (id, director_id) => this.sendRequest({ path: `/api/v1/monitoring/${id}/director`, method: 'PUT', data: { director_id } });
   exportChecklist = id => this.sendRequest({ path: `/api/v1/monitoring/${id}/export` });
   clearance = id => this.sendRequest({ path: `/api/v1/monitoring/${id}/clearance` });
   saveClearance = (id, data) => this.sendRequest({ path: `/api/v1/monitoring/${id}/clearance`, method: 'PUT', data });
