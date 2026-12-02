@@ -931,31 +931,32 @@ function ResearchApplicationReviewForm() {
                         </div>
 
                         {doc.id === 7 && (
-                          <div className="budget-breakdown">
-                            <div className="budget-breakdown__header">
-                              <span>Maintenance / operational fund</span>
-                              <span>Amount (PHP)</span>
-                            </div>
-                            {budgetItems.map((item, index) => (
-                              <div className="budget-breakdown__row" key={item.id ?? index}>
-                                <span>{item.custom_name || item.fund_name || `Budget item ${index + 1}`}</span>
-                                <span className="text-end">
-                                  {item.amount == null ? "—" : Number(item.amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-                                </span>
-                              </div>
-                            ))}
-                            {!budgetItems.length && <p className="budget-breakdown__add">No budget items listed.</p>}
-                            <div className="budget-breakdown__total">
-                              <strong>Overall total</strong>
-                              <Form.Control
-                                readOnly
-                                value={(totalAmount || 0).toLocaleString(
-                                  "en-PH",
-                                  { minimumFractionDigits: 2 }
+                          <div className="review-budget">
+                            <table aria-label="Detailed budget breakdown">
+                              <thead>
+                                <tr>
+                                  <th scope="col">Maintenance / operational fund</th>
+                                  <th scope="col">Amount (PHP)</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {budgetItems.map((item, index) => (
+                                  <tr key={item.id ?? index}>
+                                    <th scope="row">{item.custom_name || item.fund_name || `Budget item ${index + 1}`}</th>
+                                    <td>{item.amount == null ? "—" : Number(item.amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</td>
+                                  </tr>
+                                ))}
+                                {!budgetItems.length && (
+                                  <tr><td colSpan={2} className="review-budget__empty">No budget items listed.</td></tr>
                                 )}
-                                className="text-end"
-                              />
-                            </div>
+                              </tbody>
+                              <tfoot>
+                                <tr>
+                                  <th scope="row">Overall total</th>
+                                  <td>{(totalAmount || 0).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</td>
+                                </tr>
+                              </tfoot>
+                            </table>
                           </div>
                         )}
                       </section>

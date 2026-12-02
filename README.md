@@ -67,3 +67,23 @@ Before release, verify login, admin authorization, application submissions, atta
 ### Preview against the production API locally
 
 To sign in with production accounts from localhost, set `REACT_APP_ENV=production`, `REACT_APP_API_URL=https://adamsoncr.tekteachlms.com`, and `REACT_APP_USE_API_PROXY=true` in `.env.development.local`, then restart `npm start`. The development server forwards `/api` requests over HTTPS, avoiding production browser CORS restrictions. Uploaded document URLs still target the API host. This flag has no effect in production builds. Requests in this mode use live production data.
+
+## URB invitations
+
+URB registration is available only through **Admin → Users & roles → Invite URB member**, or by creating a user with the existing URB role. The administrator enters the member's email and receives a private registration link **once**. Copy it before closing the dialog and send it privately. The link authorizes registration for that email, expires after 72 hours, and works once. Mailbox ownership is not separately verified.
+
+The URB invitations list shows issuer, recipient, expiry, and status. Revoke a pending invitation to cancel it. Replace a link to invalidate its predecessor and generate a fresh 72-hour invitation. Existing emails, including inactive accounts, must be managed in Users rather than invited again. URB members set their own credentials and may omit academic affiliation. Invitations do not assign members to research projects.
+
+Deploy the backend migration `20261130000000-urb-invitations.js` and matching backend before deploying this frontend. The backend must have `FRONTEND_URL` set to this frontend's exact origin (HTTPS in production).
+
+The static host **must** return `Cache-Control: no-store` and `Referrer-Policy: no-referrer` for `/register/urb` and serve the SPA entry point for direct navigation. For Nginx, add this invitation-route location alongside the normal SPA/static configuration:
+
+```nginx
+location ~ ^/register/urb/?$ {
+    add_header Cache-Control "no-store" always;
+    add_header Referrer-Policy "no-referrer" always;
+    try_files /index.html =404;
+}
+```
+
+Apply equivalent rules to any CDN in front of the host. The development server applies these headers through `src/setupProxy.js` (restart it after changing that file). Invitation API responses are also non-cacheable. The token travels in the link fragment and POST bodies, is removed from the address bar, and stays only in page memory. If the page is reloaded before completion, reopen the original invitation link. Do not add analytics or third-party resources to the invitation page or log invitation request/response bodies.

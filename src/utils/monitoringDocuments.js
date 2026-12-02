@@ -16,6 +16,7 @@ export function clearanceRows(payload) {
   const form = payload.clearance.form;
   const snapshot = payload.project.snapshot;
   return [
+    ...(payload.project.research_code ? [['Research Code', clean(payload.project.research_code)]] : []),
     ['Research Title', clean(snapshot.title)],
     ['Approved Researcher(s)', (snapshot.researchers || []).map(clean).filter(Boolean).join(', ')],
     ['Date of Completion', displayDate(form.date_completed)],

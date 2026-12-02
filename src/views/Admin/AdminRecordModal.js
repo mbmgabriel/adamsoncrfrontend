@@ -74,7 +74,7 @@ export default function AdminRecordModal({ section, editing, session, saving, er
             <div className="admin-editor-fields">
               {section === 'colleges' && <FormSection title="College details" description="Use the official college name displayed across the portal.">
                 {field('name', 'College name', { required: true, placeholder: 'e.g. College of Science' })}
-                {field('initials', 'Initials', { placeholder: 'e.g. COS', hint: 'Optional abbreviation for this college.' })}
+                {field('initials', 'Initials', { placeholder: 'e.g. COS', hint: 'Used for new research codes. Existing codes keep their original initials.' })}
               </FormSection>}
               {section === 'departments' && <>
                 <FormSection title="Department details" description="Add the department name and its identifying initials.">

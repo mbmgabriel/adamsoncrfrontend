@@ -253,8 +253,55 @@
     }
   }
 
-  .budget-breakdown {
+  .review-budget {
     grid-column: 1 / -1;
+    min-width: 0;
+    border: 1px solid #dce4eb;
+    border-radius: 8px;
+    overflow: hidden;
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      color: #243b53;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    th, td {
+      padding: 12px clamp(10px, 2vw, 16px);
+      overflow-wrap: anywhere;
+    }
+
+    tr > :nth-child(2) {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    thead {
+      background: #eef3f7;
+      color: #405b75;
+      font-size: 12px;
+    }
+
+    tbody {
+      th { font-weight: 500; }
+      tr > * { border-top: 1px solid #e3e9ef; }
+      tr:nth-child(even) { background: #f9fbfd; }
+    }
+
+    tfoot {
+      border-top: 1px solid #d1dfe9;
+      background: #eef4fb;
+      color: #173e6a;
+      font-weight: 700;
+    }
+
+    &__empty {
+      color: #52677d;
+      text-align: center;
+    }
   }
 }
 

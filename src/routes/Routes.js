@@ -2,12 +2,13 @@ import React, { useEffect, useState } from "react";
 import Loader from '../components/Loader/Loader';
 import {
   BrowserRouter as Router,
-  Switch
+  Switch, Route
 } from "react-router-dom";
 import { NotificationProvider } from '../context/NotificationContext';
 import Notifications from '../views/Notifications/Notifications';
 import Dashboard from '../views/Dashboard/Dashboard'
 import Login from "../views/Login";
+import UrbRegistration from '../views/UrbRegistration';
 import ResearcherRegistration from "../views/ResearcherRegistration";
 import { AuthRoute } from "./components/AuthRoute";
 import { PrivateRoute } from "./components/PrivateRoute";
@@ -45,6 +46,7 @@ export default function Routing() {
         <SiteContentProvider><NotificationProvider>
         <Switch>
           <AuthRoute path='/' exact component={Login} />
+          <Route path='/register/urb' exact component={UrbRegistration} />
           <AuthRoute path='/register' exact component={ResearcherRegistration} />
           <PrivateRoute adminOnly path='/admin/monitoring/:id/clearance' exact component={ClearanceForm} />
           <PrivateRoute adminOnly path='/admin/monitoring/:id' exact component={ProjectMonitoring} />

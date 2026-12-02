@@ -8,6 +8,7 @@ import {
   FiCheck,
   FiChevronDown,
   FiFileText,
+  FiExternalLink,
   FiEdit3,
   FiPlus,
   FiSave,
@@ -29,13 +30,21 @@ import { formatDisplayName } from "../../../utils/formatName";
 import { BASE_URL } from "../../../constants/url";
 import { getLatestDocument, getDocumentUrl, getDocumentName } from "../../../utils/researchRevision";
 import { createLetterOfIntentFile } from "../../../utils/letterOfIntent";
+import { createItemizedProposalFile, proposalSections } from "../../../utils/itemizedProposal";
 import "./research-application.scss";
 
+const RESEARCH_PROPOSAL = "Research Proposal";
+const proposalGroups = [
+  { title: "Alignment and classification", start: 0, end: 5 },
+  { title: "Study overview", start: 5, end: 9 },
+  { title: "Framework and methodology", start: 9, end: 11 },
+  { title: "Outputs and references", start: 11, end: proposalSections.length },
+];
 const LETTER_OF_INTENT = "Letter of Intent";
 
 const UPLOADABLE_DOCUMENTS = new Set([
   LETTER_OF_INTENT,
-  "Research Proposal",
+  RESEARCH_PROPOSAL,
   "Researcher/s Curriculum Vitae (CV)",
   "Gantt Chart",
   "Detailed Budget Breakdown",
@@ -71,6 +80,7 @@ const createDefaultValues = () => ({
   endorsements: [],
   breakdown: [],
   customBudget: [],
+  proposalAnswers: proposalSections.map(() => ""),
 });
 
 function SectionHeader({ number, title, description, icon }) {
@@ -471,7 +481,12 @@ function BudgetBreakdown({
         );
       })}
       <div className="budget-breakdown__add">
-        <Button type="button" variant="outline-primary" onClick={() => addCustomItem({ custom_name: "", amount: "" })}>
+        <Button
+          type="button"
+          variant="outline-primary"
+          className="research-application__add-button"
+          onClick={() => addCustomItem({ custom_name: "", amount: "" })}
+        >
           <FiPlus aria-hidden="true" />
           Add budget item
         </Button>
@@ -555,6 +570,7 @@ function ApplicationForm() {
   const [categories, setCategories] = useState([]);
   const [representative, setRepresentative] = useState([]);
   const [documentTypes, setDocumentTypes] = useState([]);
+  const [writeProposal, setWriteProposal] = useState(false);
   const [writeLetter, setWriteLetter] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
@@ -596,6 +612,8 @@ function ApplicationForm() {
       control,
       name: "breakdown",
     }) || [];
+  const proposalAnswers = useWatch({ control, name: "proposalAnswers" });
+  const answeredSections = (proposalAnswers || []).filter(answer => answer?.trim()).length;
   const documentValues =
     useWatch({
       control,
@@ -819,6 +837,10 @@ function ApplicationForm() {
         }
       }
 
+      const proposalDocumentId = documentTypes.find(doc => doc.document_name === RESEARCH_PROPOSAL)?.id;
+      const typedProposal = writeProposal && proposalDocumentId
+        ? await createItemizedProposalFile(data.title, data.proposalAnswers)
+        : null;
       const letterDocumentId = documentTypes.find(doc => doc.document_name === LETTER_OF_INTENT)?.id;
       const api = new ResearchApplicationAPI();
       const saveResearch = revisionId ? (data) => api.resubmitResearch(revisionId, data) : (data) => api.createFullResearch(data);
@@ -869,7 +891,8 @@ function ApplicationForm() {
         if (!document?.document_title_id) continue;
 
         const isLetter = String(document.document_title_id) === String(letterDocumentId);
-        const file = isLetter && typedLetter ? typedLetter : document.file?.[0];
+        const isProposal = String(document.document_title_id) === String(proposalDocumentId);
+        const file = (isProposal && typedProposal) || (isLetter && typedLetter) || document.file?.[0];
         if (!(file instanceof File)) continue;
 
         const response = await api.createDocument({
@@ -1160,7 +1183,7 @@ function ApplicationForm() {
                   <Button
                     type="button"
                     variant="outline-primary"
-                    className="research-application__add-coauthor"
+                    className="research-application__add-button"
                     disabled={!revisionReady}
                     onClick={() => addResearcher({ id_number: "" })}
                   >
@@ -1274,7 +1297,7 @@ function ApplicationForm() {
               <FormCard className="research-application__card">
                 <SectionHeader
                   title="Supporting Requirements"
-                  description="Upload supporting files in PDF, Word, or Excel format, or write your Letter of Intent here."
+                  description="Upload supporting files in PDF, Word, or Excel format, or complete your letter or proposal in the form."
                   icon={<FiFileText />}
                 />
                 <div className="research-application__documents">
@@ -1283,7 +1306,9 @@ function ApplicationForm() {
                     const existingDocument = getLatestDocument(revisionDocuments, doc.id);
                     const documentError = errors.documents?.[index]?.file;
                     const isLetter = doc.document_name === LETTER_OF_INTENT;
-                    const writing = isLetter && writeLetter;
+                    const isProposal = doc.document_name === RESEARCH_PROPOSAL;
+                    const writing = isLetter ? writeLetter : isProposal && writeProposal;
+                    const proposalEditorId = `proposal-editor-${doc.id}`;
                     const letterEditorId = `letter-editor-${doc.id}`;
                     const isUploadable = UPLOADABLE_DOCUMENTS.has(
                       doc.document_name
@@ -1303,7 +1328,7 @@ function ApplicationForm() {
                             <FiFileText aria-hidden="true" />
                             <div className="revision-document__details">
                               <strong>{getDocumentName(existingDocument.document_filepath)}</strong>
-                              <span>{writing ? "Your typed letter will replace this file." : selectedFile ? "Will be replaced by your selected file." : "Current file is retained unless you replace it."}</span>
+                              <span>{writing ? "Your written document will replace this file." : selectedFile ? "Will be replaced by your selected file." : "Current file is retained unless you replace it."}</span>
                             </div>
                             <a href={getDocumentUrl(existingDocument.document_filepath, BASE_URL)} target="_blank" rel="noopener noreferrer">View current file</a>
                           </div>}
@@ -1328,6 +1353,7 @@ function ApplicationForm() {
                                 id={`document-${doc.id}`}
                                 type="file"
                                 accept=".pdf,.doc,.docx,.xls,.xlsx"
+                                aria-describedby={`document-formats-${doc.id}`}
                                 isInvalid={Boolean(documentError)}
                                 aria-invalid={Boolean(documentError)}
                                 {...register(`documents.${index}.file`, {
@@ -1338,6 +1364,9 @@ function ApplicationForm() {
                                     `Upload the ${doc.document_name}.`,
                                 })}
                               />
+                              <small id={`document-formats-${doc.id}`} className="document-requirement__formats">
+                                Accepted files: PDF, Word (.doc, .docx), and Excel (.xls, .xlsx).
+                              </small>
                               {selectedFile && (
                                 <div
                                   className="document-requirement__file-status"
@@ -1363,6 +1392,21 @@ function ApplicationForm() {
                               defaultValue={doc.id}
                               {...register(`documents.${index}.document_title_id`)}
                             />
+                            {isProposal && (
+                              <button
+                                className="document-requirement__letter-toggle"
+                                type="button"
+                                aria-expanded={writing}
+                                aria-controls={proposalEditorId}
+                                onClick={() => {
+                                  setWriteProposal(value => !value);
+                                  clearErrors([`documents.${index}.file`, "proposalAnswers"]);
+                                }}
+                              >
+                                {writing ? "Upload a file instead" : "Fill out proposal"}
+                                <FiChevronDown aria-hidden="true" />
+                              </button>
+                            )}
                             {isLetter && (
                               <button
                                 className="document-requirement__letter-toggle"
@@ -1377,6 +1421,61 @@ function ApplicationForm() {
                                 {writing ? "Upload a file instead" : "Write letter"}
                                 <FiChevronDown aria-hidden="true" />
                               </button>
+                            )}
+                          </div>
+                        )}
+
+                        {isProposal && (
+                          <div id={proposalEditorId} className="proposal-reference">
+                            <a
+                              className="proposal-reference__link"
+                              href={`${process.env.PUBLIC_URL}/references/F-CRD-001-Research-Application-Form.pdf`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <FiFileText aria-hidden="true" />
+                              <span>
+                                <strong>F-CRD-001 application form</strong>
+                                <small>Reference PDF · Opens in a new tab</small>
+                              </span>
+                              <FiExternalLink aria-hidden="true" />
+                            </a>
+                            {writing && (
+                              <div className="proposal-reference__fields">
+                                <div className="proposal-reference__intro">
+                                  <h4>Itemized research proposal</h4>
+                                  <p>All fields are required. Enter “Not applicable” where appropriate. Your answers will be submitted as a PDF.</p>
+                                  <label htmlFor="proposal-progress">{answeredSections} of {proposalSections.length} fields completed</label>
+                                  <progress id="proposal-progress" value={answeredSections} max={proposalSections.length} />
+                                </div>
+                                {proposalGroups.map(({ title, start, end }) => (
+                                  <fieldset key={title} className="proposal-reference__group">
+                                    <legend>{title}</legend>
+                                    {proposalSections.slice(start, end).map((label, index) => {
+                                      const fieldIndex = start + index;
+                                      const error = errors.proposalAnswers?.[fieldIndex];
+                                      const id = `proposal-answer-${fieldIndex}`;
+                                      return (
+                                        <Form.Group key={label} controlId={id}>
+                                          <Form.Label>{label}</Form.Label>
+                                          <Form.Control
+                                            as="textarea"
+                                            rows={3}
+                                            aria-required="true"
+                                            aria-invalid={Boolean(error)}
+                                            aria-describedby={error ? `${id}-error` : undefined}
+                                            isInvalid={Boolean(error)}
+                                            {...register(`proposalAnswers.${fieldIndex}`, {
+                                              validate: value => !writeProposal || Boolean(value?.trim()) || "Enter a response.",
+                                            })}
+                                          />
+                                          {error && <Form.Control.Feedback type="invalid" id={`${id}-error`}>{error.message}</Form.Control.Feedback>}
+                                        </Form.Group>
+                                      );
+                                    })}
+                                  </fieldset>
+                                ))}
+                              </div>
                             )}
                           </div>
                         )}

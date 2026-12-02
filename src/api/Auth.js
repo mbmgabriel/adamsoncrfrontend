@@ -17,6 +17,9 @@ export default class Auth extends Base {
     data,
   });
 
+  validateUrbInvitation = token => this.sendRequest({ path: '/api/v1/user/urb-invitations/validate', method: 'POST', data: { token } });
+  registerUrb = data => this.sendRequest({ path: '/api/v1/user/register/urb', method: 'POST', data });
+
   profile = async (id) => {
     return this.sendRequest({
       path: `/api/v1/user/${id}`,

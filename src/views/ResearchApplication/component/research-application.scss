@@ -14,6 +14,16 @@
   .form {
     gap: 18px;
   }
+
+  input[name="research_duration"][type="number"] {
+    appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  }
 }
 
 .research-application {
@@ -371,11 +381,47 @@
     gap: 12px;
   }
 
-  &__add-coauthor {
+  &__add-button.btn {
     align-items: center;
+    background: #eef4fb;
+    border: 1px solid #c9d9ec;
+    border-radius: 8px;
+    color: #173e6a;
     display: inline-flex;
-    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 10px;
     justify-self: start;
+    min-height: 44px;
+    padding: 7px 14px 7px 8px;
+
+    svg {
+      background: #dce9f7;
+      border-radius: 6px;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      height: 28px;
+      padding: 6px;
+      width: 28px;
+    }
+
+    &:hover:enabled,
+    &:active:enabled {
+      background: #e3eefb;
+      border-color: #91aed0;
+      color: #12365d;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #255e99;
+      outline-offset: 3px;
+    }
+
+    &:disabled {
+      background: #eef4fb;
+      border-color: #c9d9ec;
+      color: #173e6a;
+    }
   }
 
   &__field-grid {
@@ -502,13 +548,41 @@
     width: 34px;
   }
 
-  &__remove {
+  &__remove.btn {
     align-items: center;
+    background: #fff4f4;
+    border: 1px solid #e9c9cc;
+    border-radius: 8px;
+    color: #8b2935;
     display: inline-flex;
-    flex: 0 0 auto;
-    gap: 6px;
-    min-height: 36px;
-    padding-inline: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 10px;
+    min-height: 44px;
+    padding: 7px 14px 7px 8px;
+    text-align: start;
+
+    svg {
+      background: #f7dfe2;
+      border-radius: 6px;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      height: 28px;
+      padding: 6px;
+      width: 28px;
+    }
+
+    &:hover:enabled,
+    &:active:enabled {
+      background: #fbe7e9;
+      border-color: #cc929b;
+      color: #73212c;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #a54150;
+      outline-offset: 3px;
+    }
   }
 
   &__body {
@@ -773,14 +847,6 @@
     border-top: 1px solid #e3e9ef;
     margin: 0;
     padding: 12px 16px;
-
-    .btn {
-      align-items: center;
-      display: inline-flex;
-      font-size: 13px;
-      font-weight: 650;
-      gap: 8px;
-    }
   }
 
   &__total {
@@ -946,5 +1012,113 @@
 @media (max-width: 520px) {
   .budget-breakdown__row.budget-breakdown__row--custom {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.document-requirement__formats {
+  display: block;
+  margin-top: 6px;
+  color: #52677d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.proposal-reference {
+  grid-column: 1 / -1;
+  min-width: 0;
+
+  &__fields {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid #dce4eb;
+    border-radius: 8px;
+    background: #f8fafc;
+
+    legend {
+      float: none;
+      width: auto;
+      margin: 0;
+      padding: 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+}
+
+.proposal-reference {
+  &__link {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid #c9d9ec;
+    border-radius: 8px;
+    background: #eef4fb;
+    color: #173e6a;
+    text-decoration: none;
+
+    &:hover {
+      background: #e3eefb;
+      color: #12365d;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #255e99;
+      outline-offset: 3px;
+    }
+
+    svg { flex-shrink: 0; }
+    strong, small { display: block; }
+    strong { font-size: 14px; }
+    small { font-size: 12px; }
+  }
+
+  &__intro {
+    h4 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 750;
+    }
+
+    p, label {
+      color: #405b75;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 4px;
+      font-weight: 700;
+    }
+
+    progress {
+      display: block;
+      width: 100%;
+      height: 8px;
+      accent-color: #226d53;
+    }
+  }
+
+  &__group {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #dce4eb;
+    border-radius: 8px;
+    background: #fff;
+
+    textarea {
+      resize: vertical;
+    }
   }
 }
